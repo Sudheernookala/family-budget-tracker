@@ -1,6 +1,6 @@
 name: Deploy Angular app to GitHub Pages
 
-# Tests angular-app/ and publishes it at https://<user>.github.io/budget-tracker/
+# Tests angular-app/ and publishes it at https://<user>.github.io/family-budget-tracker/
 # Recommended: repo Settings → Pages → Source = "GitHub Actions". With "Deploy from a branch"
 # the site still works, because the built app is committed to the repo root.
 on:
@@ -33,7 +33,7 @@ jobs:
           cache-dependency-path: angular-app/package-lock.json
       - run: npm ci
       - run: npx ng test --watch=false
-      - run: npx ng build --base-href /budget-tracker/
+      - run: npx ng build --base-href /family-budget-tracker/
       # The built app is also committed to the repo root (npm run publish:root) so the site is
       # right even when Pages is set to "Deploy from a branch". Fail if that copy is out of date.
       - name: Check the committed build in the repo root is up to date

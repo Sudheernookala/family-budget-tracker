@@ -2,7 +2,7 @@
 
 A simple monthly budget app built for your phone. Set a budget, log what you spend, and see where your money goes.
 
-**Open the app:** https://sudheernookala.github.io/budget-tracker/
+**Open the app:** https://sudheernookala.github.io/family-budget-tracker/
 
 - Works in any mobile or desktop browser. No account and no sign-up.
 - Can be installed on your home screen and works offline.

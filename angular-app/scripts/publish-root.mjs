@@ -14,7 +14,7 @@ const rootDir = resolve(appDir, '..');
 const distDir = join(appDir, 'dist/budget-app/browser');
 const listFile = join(rootDir, '.pages-files'); // what the last publish put in the root
 
-execSync('npx ng build --base-href /budget-tracker/', { cwd: appDir, stdio: 'inherit' });
+execSync('npx ng build --base-href /family-budget-tracker/', { cwd: appDir, stdio: 'inherit' });
 cpSync(join(distDir, 'index.html'), join(distDir, '404.html'));
 writeFileSync(join(distDir, '.nojekyll'), ''); // stop GitHub's Jekyll from touching the files
 

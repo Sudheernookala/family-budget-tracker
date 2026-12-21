@@ -25,7 +25,7 @@ It reads and writes the same browser storage (`bgt3`), so data entered in the ol
 npm install
 npm start               # http://localhost:4200
 npx ng test --watch=false
-npx ng build --base-href /budget-tracker/
+npx ng build --base-href /family-budget-tracker/
 ```
 
 ## Deploy

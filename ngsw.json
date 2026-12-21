@@ -1,7 +1,7 @@
 {
   "configVersion": 1,
-  "timestamp": 1796335671275,
-  "index": "/budget-tracker/index.html",
+  "timestamp": 1797894356928,
+  "index": "/family-budget-tracker/index.html",
   "assetGroups": [
     {
       "name": "app",
@@ -11,17 +11,17 @@
         "ignoreVary": true
       },
       "urls": [
-        "/budget-tracker/chunk-FK6H3RFT.js",
-        "/budget-tracker/chunk-GSEQISYX.js",
-        "/budget-tracker/chunk-GUIX2LQD.js",
-        "/budget-tracker/chunk-GXAQDK3Q.js",
-        "/budget-tracker/chunk-TQPZRHFO.js",
-        "/budget-tracker/chunk-XO35LTWQ.js",
-        "/budget-tracker/index.html",
-        "/budget-tracker/main-OH5GRVLY.js",
-        "/budget-tracker/manifest.webmanifest",
-        "/budget-tracker/styles-NWIKRNKH.css",
-        "/budget-tracker/sw.js"
+        "/family-budget-tracker/chunk-FK6H3RFT.js",
+        "/family-budget-tracker/chunk-GSEQISYX.js",
+        "/family-budget-tracker/chunk-GUIX2LQD.js",
+        "/family-budget-tracker/chunk-GXAQDK3Q.js",
+        "/family-budget-tracker/chunk-TQPZRHFO.js",
+        "/family-budget-tracker/chunk-XO35LTWQ.js",
+        "/family-budget-tracker/index.html",
+        "/family-budget-tracker/main-OH5GRVLY.js",
+        "/family-budget-tracker/manifest.webmanifest",
+        "/family-budget-tracker/styles-NWIKRNKH.css",
+        "/family-budget-tracker/sw.js"
       ],
       "patterns": []
     },
@@ -33,39 +33,39 @@
         "ignoreVary": true
       },
       "urls": [
-        "/budget-tracker/icons/icon-128x128.png",
-        "/budget-tracker/icons/icon-144x144.png",
-        "/budget-tracker/icons/icon-152x152.png",
-        "/budget-tracker/icons/icon-192x192.png",
-        "/budget-tracker/icons/icon-384x384.png",
-        "/budget-tracker/icons/icon-512x512.png",
-        "/budget-tracker/icons/icon-72x72.png",
-        "/budget-tracker/icons/icon-96x96.png"
+        "/family-budget-tracker/icons/icon-128x128.png",
+        "/family-budget-tracker/icons/icon-144x144.png",
+        "/family-budget-tracker/icons/icon-152x152.png",
+        "/family-budget-tracker/icons/icon-192x192.png",
+        "/family-budget-tracker/icons/icon-384x384.png",
+        "/family-budget-tracker/icons/icon-512x512.png",
+        "/family-budget-tracker/icons/icon-72x72.png",
+        "/family-budget-tracker/icons/icon-96x96.png"
       ],
       "patterns": []
     }
   ],
   "dataGroups": [],
   "hashTable": {
-    "/budget-tracker/chunk-FK6H3RFT.js": "3c538698719f1cf34410542b8c702bc484e025ee",
-    "/budget-tracker/chunk-GSEQISYX.js": "e99c986de5e73740a083bf1de90e147a00c6168e",
-    "/budget-tracker/chunk-GUIX2LQD.js": "4c9135c21792b63648127fdb6ada24907ef6f5ad",
-    "/budget-tracker/chunk-GXAQDK3Q.js": "4a68bede698e3fb83eed8ca306a8faec6346f9ad",
-    "/budget-tracker/chunk-TQPZRHFO.js": "21485bed55b9ed286cd2dd8ed756033b76ccd730",
-    "/budget-tracker/chunk-XO35LTWQ.js": "8983be10b3a44b89769c4c43febb7d51c51a255c",
-    "/budget-tracker/icons/icon-128x128.png": "ebb01ff4cecb917268ea8af09aedfddf4f5601dd",
-    "/budget-tracker/icons/icon-144x144.png": "1ea359c74f5483c059ea966345f29833f51aa27f",
-    "/budget-tracker/icons/icon-152x152.png": "c16e1e966dbca8dd94c20db9cef63bcde30a5e51",
-    "/budget-tracker/icons/icon-192x192.png": "62f2668ace41d151fe045d559293e94b8251f26d",
-    "/budget-tracker/icons/icon-384x384.png": "4909d2f806253408f0d61b4fcd642b6b22327d8e",
-    "/budget-tracker/icons/icon-512x512.png": "8036c14829b56d31516267d5a0958736e05d588f",
-    "/budget-tracker/icons/icon-72x72.png": "34789ee363f22704b7981a21e661ebf6951e0b3c",
-    "/budget-tracker/icons/icon-96x96.png": "12019be206803d8cc7ade4ddb877692bc6fb990d",
-    "/budget-tracker/index.html": "b7911d7658ea8df73e00c8eb6ab58da34e59efeb",
-    "/budget-tracker/main-OH5GRVLY.js": "a60a2de651f78c9c9c9c7682714b178e51efce43",
-    "/budget-tracker/manifest.webmanifest": "b4b2791861cd9671a53864a5e3296b7d188b2648",
-    "/budget-tracker/styles-NWIKRNKH.css": "928663802ed091dec299813bc70f99d883253596",
-    "/budget-tracker/sw.js": "766e46b425dbcd7372622f349dcbb14730ebe0bb"
+    "/family-budget-tracker/chunk-FK6H3RFT.js": "3c538698719f1cf34410542b8c702bc484e025ee",
+    "/family-budget-tracker/chunk-GSEQISYX.js": "e99c986de5e73740a083bf1de90e147a00c6168e",
+    "/family-budget-tracker/chunk-GUIX2LQD.js": "4c9135c21792b63648127fdb6ada24907ef6f5ad",
+    "/family-budget-tracker/chunk-GXAQDK3Q.js": "4a68bede698e3fb83eed8ca306a8faec6346f9ad",
+    "/family-budget-tracker/chunk-TQPZRHFO.js": "21485bed55b9ed286cd2dd8ed756033b76ccd730",
+    "/family-budget-tracker/chunk-XO35LTWQ.js": "8983be10b3a44b89769c4c43febb7d51c51a255c",
+    "/family-budget-tracker/icons/icon-128x128.png": "ebb01ff4cecb917268ea8af09aedfddf4f5601dd",
+    "/family-budget-tracker/icons/icon-144x144.png": "1ea359c74f5483c059ea966345f29833f51aa27f",
+    "/family-budget-tracker/icons/icon-152x152.png": "c16e1e966dbca8dd94c20db9cef63bcde30a5e51",
+    "/family-budget-tracker/icons/icon-192x192.png": "62f2668ace41d151fe045d559293e94b8251f26d",
+    "/family-budget-tracker/icons/icon-384x384.png": "4909d2f806253408f0d61b4fcd642b6b22327d8e",
+    "/family-budget-tracker/icons/icon-512x512.png": "8036c14829b56d31516267d5a0958736e05d588f",
+    "/family-budget-tracker/icons/icon-72x72.png": "34789ee363f22704b7981a21e661ebf6951e0b3c",
+    "/family-budget-tracker/icons/icon-96x96.png": "12019be206803d8cc7ade4ddb877692bc6fb990d",
+    "/family-budget-tracker/index.html": "633c6e91b8fc0591e970b5a089c8ace32ae690e5",
+    "/family-budget-tracker/main-OH5GRVLY.js": "a60a2de651f78c9c9c9c7682714b178e51efce43",
+    "/family-budget-tracker/manifest.webmanifest": "b4b2791861cd9671a53864a5e3296b7d188b2648",
+    "/family-budget-tracker/styles-NWIKRNKH.css": "928663802ed091dec299813bc70f99d883253596",
+    "/family-budget-tracker/sw.js": "766e46b425dbcd7372622f349dcbb14730ebe0bb"
   },
   "navigationUrls": [
     {
