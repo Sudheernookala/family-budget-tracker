@@ -29,9 +29,13 @@ export interface Expense {
   note: string;
   /** What the user typed, e.g. "2.03+3.56". Only kept when it was a calculation. */
   expr?: string;
+  /** Family sharing only: database id, and who added it. */
+  docId?: string;
+  by?: string;
+  byName?: string;
 }
 
-/** Shape stored in localStorage under "bgt3" — same as the original HTML app. */
+/** Shape stored in localStorage under "fbt1" when the app is not shared with a family. */
 export interface MonthData {
   totalBudget: number;
   catBudgets: Record<string, number>;

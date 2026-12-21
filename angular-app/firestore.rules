@@ -1,0 +1,75 @@
+rules_version = '2';
+// One Firebase project holds one family. Paste this whole file into
+// Firestore Database > Rules in the Firebase console, then press Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function path(col, id) { return /databases/$(database)/documents/$(col)/$(id); }
+    function signedIn() { return request.auth != null; }
+    function isMember() { return signedIn() && exists(path('members', request.auth.uid)); }
+    function isOwner() { return isMember() && get(path('family', 'main')).data.ownerUid == request.auth.uid; }
+    function text(v, max) { return v is string && v.size() <= max; }
+
+    // Settings shared by the family. The first person to set up the project becomes the owner.
+    match /family/main {
+      allow read: if isMember();
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid && validFamily();
+      allow update: if isOwner() && request.resource.data.ownerUid == resource.data.ownerUid && validFamily();
+      function validFamily() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['ownerUid', 'currency', 'cats']) && text(d.currency, 3) && d.cats is list && d.cats.size() <= 100;
+      }
+    }
+
+    // Joining needs an invite that exists, has not expired, and is used up in the same step.
+    match /members/{uid} {
+      allow read: if isMember() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'invite'])
+        && text(request.resource.data.name, 30) && request.resource.data.name.size() > 0
+        && (createsFamily() || usesInvite(request.resource.data.invite));
+      allow delete: if isOwner() && uid != request.auth.uid;
+      function createsFamily() {
+        return !exists(path('family', 'main')) && getAfter(path('family', 'main')).data.ownerUid == uid;
+      }
+      function usesInvite(code) {
+        return code is string && exists(path('invites', code))
+          && get(path('invites', code)).data.expiresAt > request.time
+          && !existsAfter(path('invites', code));
+      }
+    }
+
+    match /invites/{code} {
+      allow read: if isOwner();
+      allow create: if isOwner() && code.size() >= 20
+        && request.resource.data.keys().hasOnly(['expiresAt'])
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt < request.time + duration.value(8, 'd');
+      allow delete: if isOwner()
+        || (signedIn() && !isMember() && getAfter(path('members', request.auth.uid)).data.invite == code);
+    }
+
+    // Budgets: everyone in the family can see them, only the owner can change them.
+    match /months/{ym} {
+      allow read: if isMember();
+      allow create, update: if isOwner() && ym.matches('^[0-9]{4}-[0-9]{2}$')
+        && request.resource.data.keys().hasOnly(['totalBudget', 'catBudgets'])
+        && request.resource.data.totalBudget is number && request.resource.data.totalBudget > 0
+        && request.resource.data.catBudgets is map;
+    }
+
+    // Expenses: everyone in the family can add, change and delete them.
+    match /expenses/{id} {
+      allow read, delete: if isMember();
+      allow create: if isMember() && validExpense() && request.resource.data.by == request.auth.uid;
+      allow update: if isMember() && validExpense()
+        && request.resource.data.by == resource.data.by && request.resource.data.byName == resource.data.byName;
+      function validExpense() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['id', 'date', 'cat', 'amount', 'note', 'expr', 'by', 'byName'])
+          && d.id is number && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && text(d.cat, 50) && d.amount is number && d.amount > 0 && d.amount < 1000000000
+          && text(d.note, 500) && text(d.get('expr', ''), 200) && text(d.byName, 30);
+      }
+    }
+  }
+}

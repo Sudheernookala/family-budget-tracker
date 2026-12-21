@@ -3,7 +3,7 @@
 For what the app does and how to use it, see the [main README](../README.md).
 
 Mobile-first Angular version of the budget tracker in the repo root (`../index.html`).
-It reads and writes the same browser storage (`bgt3`), so data entered in the old app shows up here.
+It uses its own browser storage (`fbt1`), separate from the personal Budget Tracker (`bgt3`).
 
 ## Features
 - **Budget** – total + per-category limits. A month without its own budget automatically
@@ -27,6 +27,11 @@ npm start               # http://localhost:4200
 npx ng test --watch=false
 npx ng build --base-href /family-budget-tracker/
 ```
+
+## Family sharing
+- `src/app/core/family.service.ts` connects to the family's own Firebase project and feeds the shared data to `BudgetStore`.
+- `firestore.rules` decides who can read and change what. The app shows this file to the owner for pasting into Firebase.
+  After changing it, run `npm run test:rules` (needs Java 11 or newer). **Families that are already set up must paste the new rules again.**
 
 ## Deploy
 After any code change, run this and commit the changed files in the repo root:

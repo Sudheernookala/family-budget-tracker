@@ -112,7 +112,7 @@ export class ExpenseEditor {
 
   remove(e: Expense): void {
     if (!confirm(`Delete this ${this.cur.format(e.amount)} ${e.cat} expense?`)) return;
-    this.store.deleteExpense(e.id);
+    this.store.deleteExpense(e);
     this.editor.close();
     this.toast.show('Deleted');
   }

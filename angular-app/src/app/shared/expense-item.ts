@@ -13,6 +13,9 @@ import { Expense } from '../core/models';
         <div class="exp-note">{{ expense().note || '—' }}</div>
         <div class="exp-date">
           {{ expense().date }}
+          @if (expense().byName) {
+            <span>· {{ expense().byName }}</span>
+          }
           @if (expense().expr) {
             <span class="exp-expr">· {{ expense().expr }}</span>
           }

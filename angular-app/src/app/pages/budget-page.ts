@@ -4,6 +4,7 @@ import { BudgetStore } from '../core/budget.store';
 import { monthLabel } from '../core/models';
 import { ToastService } from '../core/toast.service';
 import { CURRENCIES, CurrencyService } from '../core/currency.service';
+import { FamilyService } from '../core/family.service';
 import { AddCategory } from '../shared/add-category';
 
 @Component({
@@ -14,9 +15,13 @@ import { AddCategory } from '../shared/add-category';
       <div class="readonly-banner">⚠️ Past month — budget is read only. You can still add or edit expenses in the Log tab.</div>
     }
 
+    @if (!store.canManage()) {
+      <div class="info-banner">👨‍👩‍👧 Only the family owner can change budgets, categories and the currency.</div>
+    }
+
     @if (carriedFrom(); as from) {
       <div class="info-banner">
-        🔁 Budget carried over from {{ from }}.@if (!store.readOnly()) { Edit and save to change it from this month on.}
+        🔁 Budget carried over from {{ from }}.@if (!store.budgetLocked()) { Edit and save to change it from this month on.}
       </div>
     }
 
@@ -27,7 +32,7 @@ import { AddCategory } from '../shared/add-category';
         <input #totalBox class="budget-hero-input" type="number" inputmode="decimal" min="0" placeholder="0"
                [ngModel]="total()" (ngModelChange)="total.set($event); totalError.set('')"
                [class.invalid]="totalError()" [attr.aria-invalid]="!!totalError()"
-               [disabled]="store.readOnly()" aria-label="Total monthly budget" aria-describedby="totalError" />
+               [disabled]="store.budgetLocked()" aria-label="Total monthly budget" aria-describedby="totalError" />
       </div>
       @if (totalError()) {
         <div class="budget-hero-error" id="totalError" role="alert">⚠️ {{ totalError() }}</div>
@@ -43,13 +48,13 @@ import { AddCategory } from '../shared/add-category';
             <label class="cat-limit-name" [for]="'cl_' + c.name">{{ c.icon }} {{ c.name }}</label>
             <input class="cat-limit-input" type="number" inputmode="decimal" min="0" step="0.01" [placeholder]="cur.symbol() + '0'"
                    [id]="'cl_' + c.name" [ngModel]="catValues()[c.name]" (ngModelChange)="setCat(c.name, $event)"
-                   [disabled]="store.readOnly()" />
-            @if (store.isCustomCategory(c.name) && !store.readOnly()) {
+                   [disabled]="store.budgetLocked()" />
+            @if (store.isCustomCategory(c.name) && !store.budgetLocked()) {
               <button type="button" class="cat-remove" (click)="remove(c.name)" [attr.aria-label]="'Remove ' + c.name">✕</button>
             }
           </div>
         }
-        @if (!store.readOnly()) {
+        @if (!store.budgetLocked()) {
           <div class="add-cat-block">
             <div class="form-label">Add your own category</div>
             <app-add-category />
@@ -58,12 +63,12 @@ import { AddCategory } from '../shared/add-category';
       </div>
     </div>
 
-    <button class="btn btn-primary" (click)="save()" [disabled]="store.readOnly()">💾 Save Budgets</button>
+    <button class="btn btn-primary" (click)="save()" [disabled]="store.budgetLocked()">💾 Save Budgets</button>
 
     <div class="card">
       <div class="card-header">💱 Currency</div>
       <div class="card-body">
-        <select class="form-input" aria-label="Currency" [value]="cur.code()" (change)="setCurrency($any($event.target).value)">
+        <select class="form-input" aria-label="Currency" [disabled]="!store.canManage()" [value]="cur.code()" (change)="setCurrency($any($event.target).value)">
           @for (c of currencies; track c.code) {
             <option [value]="c.code" [selected]="c.code === cur.code()">{{ c.code }} — {{ c.name }}</option>
           }
@@ -79,6 +84,7 @@ export class BudgetPage {
   protected readonly store = inject(BudgetStore);
   private readonly toast = inject(ToastService);
   protected readonly cur = inject(CurrencyService);
+  private readonly family = inject(FamilyService);
   protected readonly currencies = CURRENCIES;
 
   protected readonly total = signal<number | null>(null);
@@ -123,7 +129,8 @@ export class BudgetPage {
   }
 
   protected setCurrency(code: string): void {
-    this.cur.set(code);
+    if (this.store.shared()) this.family.setCurrency(code);
+    else this.cur.set(code);
     this.toast.show(`Currency set to ${code} ✓`);
   }
 

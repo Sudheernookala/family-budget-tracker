@@ -1,6 +1,6 @@
 {
-  "name": "Monthly Budget Tracker",
-  "short_name": "Budget",
+  "name": "Family Budget",
+  "short_name": "Family Budget",
   "description": "Track your monthly expenses by category",
   "display": "standalone",
   "orientation": "portrait",

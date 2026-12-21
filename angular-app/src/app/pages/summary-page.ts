@@ -73,7 +73,7 @@ import { ExpenseEditorService } from '../shared/expense-editor';
           </button>
           @if (selected() === c.name) {
             <div class="cat-detail">
-              @for (e of selectedExpenses(); track e.id) {
+              @for (e of selectedExpenses(); track e.docId ?? e.id) {
                 <app-expense-item [expense]="e" [editable]="true" (edit)="editor.open($event)" />
               } @empty {
                 <div class="empty-text" style="padding:10px 0;text-align:center;color:#94a3b8">No {{ c.name }} expenses this month</div>
@@ -93,6 +93,17 @@ import { ExpenseEditorService } from '../shared/expense-editor';
         }
       </div>
     </div>
+
+    @if (t().byPerson.length) {
+      <div class="card">
+        <div class="card-header">👨‍👩‍👧 By Person</div>
+        <div class="card-body">
+          @for (p of t().byPerson; track p.uid) {
+            <div class="person-row"><span>{{ p.name }}</span><b>{{ cur.format(p.amount) }}</b></div>
+          }
+        </div>
+      </div>
+    }
   `,
 })
 export class SummaryPage {

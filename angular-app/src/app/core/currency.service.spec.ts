@@ -13,7 +13,7 @@ describe('currency', () => {
   });
 
   it('keeps euros for people who already have data', () => {
-    localStorage.setItem('bgt3', JSON.stringify({ '2026-01': { totalBudget: 1, catBudgets: {}, expenses: [] } }));
+    localStorage.setItem('fbt1', JSON.stringify({ '2026-01': { totalBudget: 1, catBudgets: {}, expenses: [] } }));
     expect(new CurrencyService().code()).toBe('EUR');
   });
 

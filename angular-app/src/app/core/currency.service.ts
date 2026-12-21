@@ -1,6 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 
-const CURRENCY_KEY = 'bgt3-currency';
+const CURRENCY_KEY = 'fbt1-currency';
 
 export interface CurrencyOption {
   code: string;
@@ -87,7 +87,7 @@ function loadCurrency(): string {
     const saved = localStorage.getItem(CURRENCY_KEY);
     if (saved && CURRENCIES.some((c) => c.code === saved)) return saved;
     // People who used the app before this setting existed entered euros: keep showing €.
-    if (Object.keys(JSON.parse(localStorage.getItem('bgt3') || '{}')).length) return 'EUR';
+    if (Object.keys(JSON.parse(localStorage.getItem('fbt1') || '{}')).length) return 'EUR';
   } catch {
     // Storage unavailable: fall through to detection.
   }
@@ -98,7 +98,10 @@ function loadCurrency(): string {
 @Injectable({ providedIn: 'root' })
 export class CurrencyService {
   private readonly locale = browserLocale();
-  readonly code = signal(loadCurrency());
+  private readonly own = signal(loadCurrency());
+  /** The family's currency, while sharing. */
+  readonly shared = signal<string | null>(null);
+  readonly code = computed(() => this.shared() ?? this.own());
 
   private readonly fmt = computed(() => this.formatter({}));
   private readonly fmtWhole = computed(() => this.formatter({ maximumFractionDigits: 0, minimumFractionDigits: 0 }));
@@ -137,7 +140,7 @@ export class CurrencyService {
     } catch (err) {
       console.warn('Storage error', err);
     }
-    this.code.set(code);
+    this.own.set(code);
   }
 
   private formatter(extra: Intl.NumberFormatOptions): Intl.NumberFormat {

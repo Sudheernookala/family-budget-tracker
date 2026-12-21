@@ -49,10 +49,10 @@ import { ExpenseEditorService } from '../shared/expense-editor';
     <div class="card">
       <div class="card-header">🧾 Expense Log</div>
       <div class="card-body">
-        @for (e of store.expenses(); track e.id) {
+        @for (e of store.expenses(); track e.docId ?? e.id) {
           <app-expense-item [expense]="e" [editable]="true" (edit)="editor.open($event)" />
         } @empty {
-          <div class="empty"><div class="empty-icon">🧾</div><div class="empty-text">No expenses this month</div></div>
+          <div class="empty"><div class="empty-icon">🧾</div><div class="empty-text">{{ store.loading() ? 'Loading…' : 'No expenses this month' }}</div></div>
         }
       </div>
     </div>

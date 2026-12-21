@@ -582,3 +582,12 @@ button.cat-bar.selected { background: #f3f6fb; }
   border-radius: 8px;
   padding: 6px 10px;
 }
+
+/* ── FAMILY ── */
+.family-text { font-size: 0.85rem; line-height: 1.5; margin-bottom: 11px; overflow-wrap: anywhere; }
+.family-btn { margin-top: 10px; }
+.family-config { height: 110px; margin-top: 8px; font-family: ui-monospace, monospace; font-size: 0.75rem; }
+.family-check { display: flex; gap: 10px; align-items: flex-start; font-size: 0.85rem; line-height: 1.4; margin-bottom: 14px; }
+.family-check input { width: 20px; height: 20px; flex-shrink: 0; }
+.person-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 38px; font-size: 0.9rem; overflow-wrap: anywhere; }
+.tab-btn:disabled { opacity: 0.35; }

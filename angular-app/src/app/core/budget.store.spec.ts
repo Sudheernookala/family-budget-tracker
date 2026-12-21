@@ -12,7 +12,7 @@ describe('BudgetStore', () => {
 
   it('carries the latest earlier budget into a month without one', () => {
     localStorage.setItem(
-      'bgt3',
+      'fbt1',
       JSON.stringify({
         [keyOffset(-3)]: { totalBudget: 500, catBudgets: { Food: 100 }, expenses: [] },
         [keyOffset(-2)]: { totalBudget: 900, catBudgets: { Food: 300 }, expenses: [] },
@@ -28,7 +28,7 @@ describe('BudgetStore', () => {
   });
 
   it('uses its own budget once saved, and adds/edits expenses', () => {
-    localStorage.setItem('bgt3', JSON.stringify({ [keyOffset(-1)]: { totalBudget: 900, catBudgets: {}, expenses: [] } }));
+    localStorage.setItem('fbt1', JSON.stringify({ [keyOffset(-1)]: { totalBudget: 900, catBudgets: {}, expenses: [] } }));
     const store = new BudgetStore();
     store.saveBudget({ totalBudget: 1000, catBudgets: { Food: 200 } });
     expect(store.budgetInfo().source.kind).toBe('own');
@@ -41,7 +41,7 @@ describe('BudgetStore', () => {
     expect(store.totals().byCat['Transport']).toBe(7);
 
     // Persisted in the same format as the old app.
-    const saved = JSON.parse(localStorage.getItem('bgt3')!);
+    const saved = JSON.parse(localStorage.getItem('fbt1')!);
     expect(saved[store.currentKey].expenses[0].amount).toBe(7);
   });
 
@@ -91,10 +91,10 @@ describe('BudgetStore', () => {
     store.addCategory('Pets', '');
     store.addExpense({ date: `${store.currentKey}-02`, cat: 'Pets', amount: 3, note: '' });
     expect(store.removeCategory('Pets')).toContain('has expenses this month');
-    store.deleteExpense(store.expenses()[0].id);
+    store.deleteExpense(store.expenses()[0]);
     expect(store.removeCategory('Pets')).toBeNull();
     expect(store.isCustomCategory('Pets')).toBe(false);
-    expect(localStorage.getItem('bgt3-cats')).not.toContain('Pets');
+    expect(localStorage.getItem('fbt1-cats')).not.toContain('Pets');
   });
 
   it('removes a category used last month from this month on, keeping last month intact', () => {

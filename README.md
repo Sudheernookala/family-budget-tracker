@@ -1,12 +1,12 @@
-# 📊 Budget Tracker
+# 📊 Family Budget
 
 A simple monthly budget app built for your phone. Set a budget, log what you spend, and see where your money goes.
 
 **Open the app:** https://sudheernookala.github.io/family-budget-tracker/
 
-- Works in any mobile or desktop browser. No account and no sign-up.
+- Works in any mobile or desktop browser. An account is needed only if you share with your family.
 - Can be installed on your home screen and works offline.
-- Your data stays on your device. Nothing is sent to a server.
+- Your data stays on your device, or in your own Firebase database if you share it.
 
 ---
 
@@ -69,7 +69,24 @@ On the Log tab, tap **⬇ PDF** to download the month, or **📋 Copy** to copy 
 
 ---
 
+### 8. Share with your family (optional)
+1. **Owner, once:** open the **Family** tab and follow the steps under **Start a family**. You create a free Google Firebase project, paste in the security rules, and connect the app to it.
+2. **Owner:** tap **Create invite link** and send it privately. Each link works for one person, once, for 7 days.
+3. **Family member:** open the link, create an account with email and password, enter your name and tap **Join**.
+   On an iPhone, first add the app to the Home Screen, open it from there, and paste the link on the **Family** tab.
+
+| | Owner | Member |
+|---|---|---|
+| Add, edit and delete any expense | ✅ | ✅ |
+| See budgets and summary | ✅ | ✅ |
+| Change budgets, categories and currency | ✅ | ❌ |
+| Invite and remove people | ✅ | ❌ |
+
+---
+
 ## Good to know
+
+The first two points apply when you don't share with a family.
 
 - **Data is saved only in this browser, on this device.** It doesn't sync between your phone and your computer.
 - **Clearing your browser data, or uninstalling the browser, deletes your budget and expenses.** Export a PDF regularly if the history matters to you.

@@ -8,7 +8,7 @@ import { CurrencyService } from '../core/currency.service';
     <div class="about-hero">
       <div class="about-logo">📊</div>
       <div>
-        <div class="about-title">Budget Tracker</div>
+        <div class="about-title">Family Budget</div>
         <div class="about-sub">Plan your month, log what you spend, see where your money goes.</div>
       </div>
     </div>
@@ -148,11 +148,26 @@ import { CurrencyService } from '../core/currency.service';
       </div>
     </details>
 
+    <details class="card about-section">
+      <summary>👨‍👩‍👧 Share with your family</summary>
+      <div class="about-text">
+        <ul>
+          <li>Sharing is optional. One person, the <b>owner</b>, sets it up once on the <b>Family</b> tab, using their own free Google Firebase project. The steps are shown there.</li>
+          <li>The owner sends each person an <b>invite link</b>. It works for one person, once, for 7 days.</li>
+          <li>Everyone installs the app on their own phone and signs in with their own email and password.</li>
+          <li><b>Everyone</b> can add, edit and delete all expenses. <b>Only the owner</b> can change budgets, categories, the currency and who is in the family.</li>
+          <li>Changes appear on the other phones by themselves. Without internet, they are sent when you are online again.</li>
+          <li>If two people edit the same expense, the last change wins.</li>
+        </ul>
+      </div>
+    </details>
+
     <details class="card about-section about-warning">
       <summary>🔒 Your data — please read</summary>
       <div class="about-text">
         <ul>
-          <li>Everything is saved <b>only on this device, in this browser</b>. Nothing is sent to a server and there is no account.</li>
+          <li><b>If you use a family:</b> the shared data is kept in the family owner's Firebase project at Google. The owner can see all of it there. A copy stays on your phone so the app works without internet.</li>
+          <li><b>If you don't:</b> everything is saved <b>only on this device, in this browser</b>. Nothing is sent to a server. The next two points apply to you.</li>
           <li>Data is <b>not shared</b> between your phone and your computer, or between two browsers on the same phone.</li>
           <li><b>Clearing your browser data, or uninstalling the browser, deletes all your budgets and expenses.</b> Export a PDF regularly if your history matters to you.</li>
         </ul>
