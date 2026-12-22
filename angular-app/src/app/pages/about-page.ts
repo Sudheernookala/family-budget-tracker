@@ -18,6 +18,7 @@ import { CurrencyService } from '../core/currency.service';
       <div class="card-body about-text">
         <ol>
           <li><b>Budget tab:</b> enter your total monthly budget and limits for the categories you care about. Tap <b>💾 Save Budgets</b>.</li>
+          <li><b>Monthly expenses:</b> on the Budget tab, add rent, electricity, insurance and subscriptions <b>once</b>. The app adds them every month, so you don't have to.</li>
           <li><b>Log tab:</b> every time you spend money, add it: date, category, amount and an optional note.</li>
           <li><b>Summary tab:</b> check how much you have spent, what is left, and which categories use the most.</li>
         </ol>
@@ -55,15 +56,19 @@ import { CurrencyService } from '../core/currency.service';
     </details>
 
     <details class="card about-section">
-      <summary>🔁 Monthly expenses</summary>
+      <summary>🔁 Monthly expenses — rent, bills, subscriptions</summary>
       <div class="about-text">
         <ul>
-          <li>For costs that come back every month: rent, electricity, insurance, subscriptions. Add them once on the <b>Budget tab</b> under <i>Monthly expenses</i>.</li>
-          <li>At the start of each month the app puts them in the Log by itself, so <b>what is left of your budget is right from day one</b>. The date is the day you chose.</li>
+          <li><b>Enter them once, not every month.</b> This is for costs that come back every month, such as rent, electricity, insurance and subscriptions.</li>
+          <li><b>Add one:</b> on the Budget tab, scroll to <i>Monthly expenses</i> and tap <b>+ Add a monthly expense</b>. Enter the name, category, amount and day of the month.</li>
+          <li><b>Start:</b> if this month's payment is already in your Log, choose <b>Next month</b>. Otherwise it is counted twice.</li>
+          <li>When a new month starts, the app puts them all in the Log the first time it is opened. So <b>what is left of your budget is right from day one</b>. The date is the day you chose.</li>
           <li><b>The amount is different this month?</b> Edit the expense in the Log. Next month uses the normal amount again.</li>
           <li><b>The price went up for good?</b> Tap <b>Change</b> on the Budget tab. It counts from next month.</li>
           <li><b>Not needed any more?</b> Tap <b>✕</b>. What is already in the log stays.</li>
-          <li>If you delete one in the Log, it stays away for that month only.</li>
+          <li><b>Skip one month?</b> Delete it in the Log. It comes back next month.</li>
+          <li>In a family, only the admin can add, change or stop them. Everyone can see the list.</li>
+          <li>Paid once a year or every three months? Add those by hand in the Log when they are due.</li>
         </ul>
       </div>
     </details>
