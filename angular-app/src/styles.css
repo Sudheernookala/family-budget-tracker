@@ -604,3 +604,12 @@ button.cat-bar.selected { background: #f3f6fb; }
 app-setup-guide { display: block; scroll-margin-top: 130px; }
 .family-or { text-align: center; font-size: 0.78rem; color: var(--gray); margin: 14px 0 10px; }
 .family-link { background: none; border: none; padding: 4px; font: inherit; font-weight: 700; color: var(--blue2); text-decoration: underline; cursor: pointer; }
+
+/* ── LOGIN ── */
+.login { padding: 22px 18px; }
+.login-title { font-size: 1.35rem; font-weight: 800; color: var(--blue); margin-bottom: 8px; }
+.login-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin-top: 14px; font-size: 0.85rem; }
+.login-more { flex-direction: column; align-items: center; }
+.role-pill { font-size: 0.68rem; font-weight: 700; padding: 3px 9px; border-radius: 20px; background: var(--light); color: var(--gray); }
+.role-pill.admin { background: #dbeafe; color: var(--blue2); }
+.person-side { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }

@@ -8,19 +8,19 @@ import { ToastService } from '../core/toast.service';
 const STEP_KEY = 'fbt1-setup-step';
 const CONSOLE = 'https://console.firebase.google.com';
 
-/** Guided setup for the family owner: one Firebase task at a time, remembered if they leave and come back. */
+/** Guided setup for the family admin: one Firebase task at a time, remembered if they leave and come back. */
 @Component({
   selector: 'app-setup-guide',
   imports: [FormsModule],
   template: `
     <div class="card">
-      <div class="card-header">🏠 Start a family</div>
+      <div class="card-header">🏠 Create a family</div>
       <div class="card-body about-text">
         @if (step() === 0) {
           <p>Your family's data is kept in <b>your own</b> database at Google, called Firebase. This guide takes you through it one step at a time.</p>
           <p><b>Before you start</b></p>
           <ul>
-            <li>Only <b>one person</b> does this, <b>once</b>. That person becomes the owner. Everyone else only needs an invite.</li>
+            <li>Only <b>one person</b> does this, <b>once</b>. That person becomes the admin. Everyone else only needs an invite.</li>
             <li>Use a <b>computer</b> if you can. The Firebase pages are hard to use on a phone.</li>
             <li>You need a <b>Google account</b>, such as Gmail.</li>
             <li>It is <b>free</b>. If Firebase asks you to upgrade or add a card, you don't need to.</li>
@@ -154,7 +154,7 @@ export class SetupGuide {
   protected readonly example = 'const firebaseConfig = {\n  apiKey: "…",\n  authDomain: "…",\n  projectId: "…",\n  appId: "…"\n};';
 
   /** 0 is the introduction. */
-  protected readonly step = signal(savedStep(this.titles.length));
+  protected readonly step = signal(savedSetupStep());
   protected readonly configText = signal('');
   protected readonly config = computed(() => parseConfig(this.configText()));
   protected readonly missing = computed(() => missingSettings(this.configText()).join(', '));
@@ -184,11 +184,14 @@ export class SetupGuide {
 
   protected connect(): void {
     const config = this.config();
-    if (config) void this.family.connect(config);
+    if (!config) return;
+    localStorage.removeItem(STEP_KEY);
+    void this.family.connect(config);
   }
 }
 
-function savedStep(max: number): number {
+/** The step the person was on, 0 to 5. */
+export function savedSetupStep(): number {
   const n = Number(localStorage.getItem(STEP_KEY));
-  return Number.isInteger(n) && n >= 0 && n <= max ? n : 0;
+  return Number.isInteger(n) && n >= 0 && n <= 5 ? n : 0;
 }

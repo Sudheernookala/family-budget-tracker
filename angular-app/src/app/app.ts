@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
+import { SwUpdate } from '@angular/service-worker';
 import { BudgetStore } from './core/budget.store';
 import { FamilyService } from './core/family.service';
 import { monthLabel } from './core/models';
@@ -7,6 +8,7 @@ import { AboutPage } from './pages/about-page';
 import { BudgetPage } from './pages/budget-page';
 import { FamilyPage } from './pages/family-page';
 import { LogPage } from './pages/log-page';
+import { LoginPage } from './pages/login-page';
 import { SummaryPage } from './pages/summary-page';
 import { ExpenseEditor } from './shared/expense-editor';
 
@@ -14,11 +16,16 @@ type Tab = 'budget' | 'summary' | 'log' | 'family' | 'about';
 
 @Component({
   selector: 'app-root',
-  imports: [BudgetPage, SummaryPage, LogPage, FamilyPage, AboutPage, ExpenseEditor],
+  imports: [BudgetPage, SummaryPage, LogPage, LoginPage, FamilyPage, AboutPage, ExpenseEditor],
   template: `
+    @if (family.needsLogin()) {
+      <header class="header"><div class="header-top"><h1>📊 Family Budget</h1></div></header>
+      <main class="pages"><app-login-page class="page" /></main>
+    } @else {
     <header class="header">
       <div class="header-top">
         <h1>📊 Family Budget</h1>
+        @if (family.status() === 'ready' && family.ownerUid()) { <span class="role-pill" [class.admin]="family.isOwner()">{{ family.isOwner() ? 'Admin' : 'Member' }}</span> }
         @if (store.readOnly()) { <span class="past-pill">PAST</span> }
       </div>
       <div class="month-nav">
@@ -29,22 +36,24 @@ type Tab = 'budget' | 'summary' | 'log' | 'family' | 'about';
     </header>
 
     <main class="pages">
-      @switch (shownTab()) {
+      @switch (tab()) {
         @case ('budget') { <app-budget-page class="page" /> }
         @case ('log') { <app-log-page class="page" /> }
         @case ('summary') { <app-summary-page class="page" /> }
-        @case ('family') { <app-family-page class="page" /> }
+        @case ('family') { <app-family-page class="page" (openBudget)="tab.set('budget')" /> }
         @case ('about') { <app-about-page class="page" /> }
       }
     </main>
 
     <nav class="tab-bar">
-      @for (t of tabs; track t.id) {
-        <button class="tab-btn" [class.active]="shownTab() === t.id" [disabled]="family.blocked() && t.id !== 'family' && t.id !== 'about'" (click)="tab.set(t.id)">
+      @for (t of tabs(); track t.id) {
+        <button class="tab-btn" [class.active]="tab() === t.id" (click)="tab.set(t.id)">
           <span class="ti">{{ t.icon }}</span>{{ t.label }}
         </button>
       }
     </nav>
+
+    }
 
     <app-expense-editor />
 
@@ -57,22 +66,29 @@ export class App {
   protected readonly store = inject(BudgetStore);
   protected readonly family = inject(FamilyService);
   protected readonly toast = inject(ToastService);
-  protected readonly tab = signal<Tab>(this.family.connection()?.member ? 'log' : this.family.connection() || this.family.notice() ? 'family' : 'budget');
-  /** Until the family's data is open, only the Family and About tabs can be used. */
-  protected readonly shownTab = computed<Tab>(() => (this.family.blocked() && this.tab() !== 'about' ? 'family' : this.tab()));
+  protected readonly tab = signal<Tab>('log');
   protected readonly label = computed(() => monthLabel(this.store.viewKey()));
-  protected readonly tabs: { id: Tab; icon: string; label: string }[] = [
+  protected readonly tabs = computed<{ id: Tab; icon: string; label: string }[]>(() => [
     { id: 'budget', icon: '⚙️', label: 'Budget' },
     { id: 'log', icon: '🧾', label: 'Log' },
     { id: 'summary', icon: '📈', label: 'Summary' },
-    { id: 'family', icon: '👨‍👩‍👧', label: 'Family' },
+    { id: 'family', icon: '👨‍👩‍👧', label: this.family.isOwner() ? 'Admin' : 'Family' },
     { id: 'about', icon: 'ℹ️', label: 'About' },
-  ];
+  ]);
 
   constructor() {
-    // An invite link was opened while the app was on another tab: show the join screen.
+    // After logging in, start on the Log tab. A new admin starts where people are invited.
     effect(() => {
-      if (this.family.invited()) this.tab.set('family');
+      if (this.family.needsLogin()) this.tab.set('log');
+      else if (this.family.justCreated()) {
+        this.family.justCreated.set(false);
+        this.tab.set('family');
+      }
+    });
+    // Show a new version right away if it is found while the app is opening.
+    const opened = Date.now();
+    inject(SwUpdate).versionUpdates.subscribe((e) => {
+      if (e.type === 'VERSION_READY' && Date.now() - opened < 10000) location.reload();
     });
   }
 }

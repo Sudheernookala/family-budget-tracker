@@ -70,14 +70,14 @@ On the Log tab, tap **⬇ PDF** to download the month, or **📋 Copy** to copy 
 ---
 
 ### 8. Share with your family (optional)
-1. **Owner, once:** open the **Family** tab and follow the steps under **Start a family**. You create a free Google Firebase project, paste in the security rules, and connect the app to it.
-2. **Owner:** tap **Create invite link** and send it privately. Each link works for one person, once, for 7 days.
-3. **Family member:** open the link, sign in with Google or with an email and password, enter your name and tap **Join**.
-   On an iPhone, first add the app to the Home Screen, open it from there, and paste the link on the **Family** tab.
+1. **Admin, once:** on the login screen, tap **Create a new family** and follow the steps. You create a free Google Firebase project, paste in the security rules, and connect the app to it.
+2. **Admin:** on the **Admin** tab, tap **Create invite link** and send it privately. Each link works for one person, once, for 7 days.
+3. **Family member:** open the link, log in with Google or with an email and password, enter your name and tap **Join**.
+   On an iPhone, first add the app to the Home Screen, open it from there, tap **Continue with Google** and paste the link when asked.
 
-4. **Your other devices:** on the **Family** tab, tap **Send device link**, open it once on the other device and sign in with the same account.
+4. **Your other devices:** on the **Family** tab, tap **Send device link**, open it once on the other device and log in with the same account.
 
-| | Owner | Member |
+| | Admin | Member |
 |---|---|---|
 | Add, edit and delete any expense | ✅ | ✅ |
 | See budgets and summary | ✅ | ✅ |

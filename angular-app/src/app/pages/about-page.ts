@@ -152,14 +152,14 @@ import { CurrencyService } from '../core/currency.service';
       <summary>👨‍👩‍👧 Share with your family</summary>
       <div class="about-text">
         <ul>
-          <li>Sharing is optional. One person, the <b>owner</b>, sets it up once on the <b>Family</b> tab, using their own free Google Firebase project. The steps are shown there.</li>
-          <li>The owner sends each person an <b>invite link</b>. It works for one person, once, for 7 days.</li>
+          <li>Sharing is optional. One person, the <b>admin</b>, sets it up once with <b>Create a new family</b> on the login screen, using their own free Google Firebase project. The steps are shown there.</li>
+          <li>The admin sends each person an <b>invite link</b>. It works for one person, once, for 7 days.</li>
           <li>Everyone installs the app on their own phone and signs in with their own Google account, or with an email and password.</li>
-          <li><b>Everyone</b> can add, edit and delete all expenses. <b>Only the owner</b> can change budgets, categories, the currency and who is in the family.</li>
+          <li><b>Everyone</b> can add, edit and delete all expenses. <b>Only the admin</b> can change budgets, categories, the currency and who is in the family.</li>
           <li>Changes appear on the other phones by themselves. Without internet, they are sent when you are online again.</li>
           <li>If two people edit the same expense, the last change wins.</li>
-          <li><b>Signing out</b> does not delete anything. Sign in again and all your data comes back.</li>
-          <li><b>Laptop, tablet or new phone?</b> On the Family tab, send yourself the <b>device link</b>. Open it once on the other device and sign in with the same account.</li>
+          <li><b>Logging out</b> does not delete anything. Log in again and all your data comes back.</li>
+          <li><b>Laptop, tablet or new phone?</b> On the Family tab (Admin tab for the admin), send yourself the <b>device link</b>. Open it once on the other device and log in with the same account.</li>
         </ul>
       </div>
     </details>
@@ -168,7 +168,7 @@ import { CurrencyService } from '../core/currency.service';
       <summary>🔒 Your data — please read</summary>
       <div class="about-text">
         <ul>
-          <li><b>If you use a family:</b> the shared data is kept in the family owner's Firebase project at Google. The owner can see all of it there. A copy stays on your phone so the app works without internet.</li>
+          <li><b>If you use a family:</b> the shared data is kept in the family admin's Firebase project at Google. The admin can see all of it there. A copy stays on your phone so the app works without internet.</li>
           <li><b>If you don't:</b> everything is saved <b>only on this device, in this browser</b>. Nothing is sent to a server. The next two points apply to you.</li>
           <li>Data is <b>not shared</b> between your phone and your computer, or between two browsers on the same phone.</li>
           <li><b>Clearing your browser data, or uninstalling the browser, deletes all your budgets and expenses.</b> Export a PDF regularly if your history matters to you.</li>

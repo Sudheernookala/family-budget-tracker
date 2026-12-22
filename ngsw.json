@@ -1,6 +1,6 @@
 {
   "configVersion": 1,
-  "timestamp": 1797898847254,
+  "timestamp": 1797900029392,
   "index": "/family-budget-tracker/index.html",
   "assetGroups": [
     {
@@ -20,9 +20,9 @@
         "/family-budget-tracker/chunk-VMREAWNG.js",
         "/family-budget-tracker/chunk-WD2I4I4M.js",
         "/family-budget-tracker/index.html",
-        "/family-budget-tracker/main-Q254QNUI.js",
+        "/family-budget-tracker/main-XQ4K4LZI.js",
         "/family-budget-tracker/manifest.webmanifest",
-        "/family-budget-tracker/styles-KYKMKNZ3.css",
+        "/family-budget-tracker/styles-SCSNYBAR.css",
         "/family-budget-tracker/sw.js"
       ],
       "patterns": []
@@ -65,10 +65,10 @@
     "/family-budget-tracker/icons/icon-512x512.png": "8036c14829b56d31516267d5a0958736e05d588f",
     "/family-budget-tracker/icons/icon-72x72.png": "34789ee363f22704b7981a21e661ebf6951e0b3c",
     "/family-budget-tracker/icons/icon-96x96.png": "12019be206803d8cc7ade4ddb877692bc6fb990d",
-    "/family-budget-tracker/index.html": "dd2cc95e55fd72467c28021d4041ac593da495bc",
-    "/family-budget-tracker/main-Q254QNUI.js": "84735629f15754ebbc19eb9a521a77eb0e2a9e77",
+    "/family-budget-tracker/index.html": "15fe06601c62999fa20224215129469577a63bc5",
+    "/family-budget-tracker/main-XQ4K4LZI.js": "64f6538e5759ff66c537fe671ad7b00375e6ca34",
     "/family-budget-tracker/manifest.webmanifest": "759c155c01e771927ec87d4ec944089fa1707d89",
-    "/family-budget-tracker/styles-KYKMKNZ3.css": "87ef7f153d6d3f0994c584a0dc1f3e1c9f48625e",
+    "/family-budget-tracker/styles-SCSNYBAR.css": "961456802feb1c9358637f13d8c93f44f9b06537",
     "/family-budget-tracker/sw.js": "766e46b425dbcd7372622f349dcbb14730ebe0bb"
   },
   "navigationUrls": [

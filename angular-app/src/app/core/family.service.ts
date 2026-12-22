@@ -4,12 +4,13 @@ import type { Auth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import { BudgetStore, SharedBackend } from './budget.store';
 import { CurrencyService } from './currency.service';
-import { FirebaseConfig, Invite, makeInviteLink, newInviteCode, parseInvite } from './invite';
+import { FirebaseConfig, Invite, makeInviteLink, newInviteCode, parseConfig, parseInvite } from './invite';
 import { Category, Expense, MonthData } from './models';
 import { ToastService } from './toast.service';
 
 const CONNECTION_KEY = 'fbt1-family';
 const NOTICE_KEY = 'fbt1-notice';
+const ALONE_KEY = 'fbt1-alone';
 const INVITE_DAYS = 7;
 
 interface Connection {
@@ -68,8 +69,12 @@ export class FamilyService {
     return c ? makeInviteLink(appAddress(), { config: c.config }) : '';
   });
   readonly invited = computed(() => !!this.connection()?.code);
-  /** The family's data is not available yet. The other tabs stay closed so nothing is saved in the wrong place. */
-  readonly blocked = computed(() => (!!this.connection()?.member || !!this.connection()?.known) && this.status() !== 'ready');
+  /** The person chose to use the app on this device only. */
+  readonly alone = signal(localStorage.getItem(ALONE_KEY) === '1');
+  /** Show the login page instead of the app. Nothing can be saved in the wrong place meanwhile. */
+  readonly needsLogin = computed(() => this.status() !== 'ready' && (!!this.connection() || !this.alone()));
+  /** True right after creating the family, to open the admin page first. */
+  readonly justCreated = signal(false);
 
   private fb!: Fb;
   private app!: FirebaseApp;
@@ -116,10 +121,17 @@ export class FamilyService {
     return this.start();
   }
 
-  /** Returns an error message, or null when the invite was accepted. */
-  useInvite(text: string): string | null {
-    const invite = parseInvite(text);
-    if (!invite) return 'This invite link is not complete. Copy the whole link again.';
+  useAlone(on: boolean): void {
+    if (on) localStorage.setItem(ALONE_KEY, '1');
+    else localStorage.removeItem(ALONE_KEY);
+    this.alone.set(on);
+  }
+
+  /** Accepts an invite link, a device link or a pasted firebaseConfig. Returns an error message, or null if it worked. */
+  useLink(text: string): string | null {
+    const config = parseConfig(text);
+    const invite = parseInvite(text) ?? (config ? { config } : null);
+    if (!invite) return 'This link is not complete. Copy the whole link again.';
     return this.acceptInvite(invite);
   }
 
@@ -127,7 +139,7 @@ export class FamilyService {
     const now = this.connection();
     if (now?.member) {
       if (!code && now.config.projectId === config.projectId) return null; // already open here
-      return 'This device is already in a family. Sign out and remove it first.';
+      return 'This device is already in another family. Log out and choose "Use a different family" first.';
     }
     this.saveConnection(code ? { config, code } : { config, known: true });
     // Firebase can be started only once per page, so switching projects needs a fresh page.
@@ -140,7 +152,7 @@ export class FamilyService {
     if (!location.hash.startsWith('#join=')) return;
     const text = location.hash;
     history.replaceState(null, '', location.pathname + location.search);
-    const err = this.useInvite(text);
+    const err = this.useLink(text);
     if (err) this.notice.set(err);
   }
 
@@ -195,7 +207,7 @@ export class FamilyService {
           // While joining, wait until the server has accepted it.
           if (!snap.metadata.hasPendingWrites && this.status() !== 'ready') this.openFamily();
         } else if (!snap.metadata.fromCache) {
-          if (this.connection()?.member) void this.forget('The family owner has removed your access.');
+          if (this.connection()?.member) void this.forget('The family admin has removed your access.');
           else this.status.set('noFamily');
         }
       },
@@ -233,6 +245,18 @@ export class FamilyService {
     ];
     this.store.shared.set(this.backend());
     this.status.set('ready');
+    void navigator.storage?.persist?.(); // ask the browser not to clear the login by itself
+    this.prepareIphoneInstall();
+  }
+
+  /**
+   * On iPhone and iPad an installed app does not share the browser's data, so it would not know the family.
+   * Without a manifest, "Add to Home Screen" saves the address as it is now, so put the device link in it.
+   */
+  private prepareIphoneInstall(): void {
+    if (!('standalone' in navigator) || location.hash) return;
+    document.querySelector('link[rel="manifest"]')?.remove();
+    history.replaceState(null, '', new URL(this.deviceLink()).hash);
   }
 
   private listenToMonth(ym: string): () => void {
@@ -299,6 +323,7 @@ export class FamilyService {
       console.warn('Could not clear the saved copy', err); // e.g. the app is open in another tab
     }
     this.saveConnection(keep);
+    if (!keep) history.replaceState(null, '', location.pathname);
     if (notice) sessionStorage.setItem(NOTICE_KEY, notice);
     location.reload();
   }
@@ -322,6 +347,7 @@ export class FamilyService {
       cats: copyDeviceData ? this.store.deviceData().cats : [],
     });
     batch.set(fb.doc(db, 'members', uid), { name });
+    this.justCreated.set(true);
     await batch.commit();
     if (copyDeviceData) await this.copyDeviceData(uid, name);
   }
@@ -403,8 +429,8 @@ function appAddress(): string {
 export function friendlyError(err: unknown): string {
   const code = (err as { code?: string } | null)?.code ?? '';
   const known: Record<string, string> = {
-    'auth/operation-not-allowed': 'This way to sign in is off. The owner can turn it on in Firebase: Authentication, then Sign-in method.',
-    'auth/configuration-not-found': 'Sign-in is not set up. The owner can turn it on in Firebase: Authentication, then Sign-in method.',
+    'auth/operation-not-allowed': 'This way to sign in is off. The family admin can turn it on in Firebase: Authentication, then Sign-in method.',
+    'auth/configuration-not-found': 'Sign-in is not set up. The family admin can turn it on in Firebase: Authentication, then Sign-in method.',
     'auth/email-already-in-use': 'This email already has an account here. Choose "I have an account".',
     'auth/invalid-credential': 'Wrong email or password.',
     'auth/user-not-found': 'Wrong email or password.',
@@ -419,7 +445,7 @@ export function friendlyError(err: unknown): string {
     'auth/password-does-not-meet-requirements': 'This password is too weak. Use a longer one.',
     'auth/too-many-requests': 'Too many tries. Wait a few minutes and try again.',
     'auth/network-request-failed': 'No internet connection.',
-    'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Firebase does not accept these settings. Cancel, then copy them again in the last setup step.',
+    'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Firebase does not accept these settings. Cancel, then copy them again.',
     'permission-denied': 'The family database refused this. You may not have access, or its security rules are not up to date.',
     'not-found': 'This was already deleted by someone else.',
     unavailable: 'No internet connection.',

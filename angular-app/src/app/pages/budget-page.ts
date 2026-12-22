@@ -16,7 +16,7 @@ import { AddCategory } from '../shared/add-category';
     }
 
     @if (!store.canManage()) {
-      <div class="info-banner">👨‍👩‍👧 Only the family owner can change budgets, categories and the currency.</div>
+      <div class="info-banner">👨‍👩‍👧 Only the family admin can change budgets, categories and the currency.</div>
     }
 
     @if (carriedFrom(); as from) {
