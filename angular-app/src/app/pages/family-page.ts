@@ -1,15 +1,14 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import rules from '../../../firestore.rules';
 import { BudgetStore } from '../core/budget.store';
 import { FamilyService, Member, friendlyError } from '../core/family.service';
-import { parseConfig } from '../core/invite';
 import { ToastService } from '../core/toast.service';
+import { SetupGuide } from '../shared/setup-guide';
 
 /** Set up sharing, join with an invite, and manage who is in the family. */
 @Component({
   selector: 'app-family-page',
-  imports: [FormsModule],
+  imports: [FormsModule, SetupGuide],
   template: `
     @if (family.notice()) { <div class="readonly-banner" role="alert">⚠️ {{ family.notice() }}</div> }
 
@@ -25,27 +24,26 @@ import { ToastService } from '../core/toast.service';
           </div>
         </div>
 
-        <div class="card">
-          <div class="card-header">🏠 Start a family</div>
-          <div class="card-body about-text">
-            <p>Your family's data is kept in <b>your own</b> free Google Firebase project. You do this once, best on a computer. It takes several steps.</p>
-            <ol>
-              <li>Open <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a>, sign in with Google and create a project. You can turn Google Analytics off.</li>
-              <li>Open <b>Authentication</b>, press <b>Get started</b>, choose <b>Email/Password</b>, enable it and save.</li>
-              <li>Open <b>Firestore Database</b> and press <b>Create database</b>. Pick a location near you (it can't be changed later) and choose <b>production mode</b>.</li>
-              <li>In Firestore, open the <b>Rules</b> tab. Delete everything there, paste the rules below, and press <b>Publish</b>. <b>These rules keep strangers out, so don't skip or change them.</b>
-                <button class="btn btn-outline family-btn" (click)="copy(rules, 'Rules copied ✓')">📋 Copy security rules</button>
-              </li>
-              <li>Open <b>Project settings</b>. Under <b>Your apps</b>, add a <b>Web</b> app (the <code>&lt;/&gt;</code> icon). Firebase shows a block of code with <code>firebaseConfig</code>. Copy it and paste it here:
-                <textarea class="form-input family-config" aria-label="Firebase settings" spellcheck="false" placeholder="const firebaseConfig = &#123; apiKey: … &#125;" [(ngModel)]="configText"></textarea>
-              </li>
-            </ol>
-            <button class="btn btn-primary" (click)="connect()">Connect</button>
-          </div>
-        </div>
+        <app-setup-guide />
       }
 
-      @case ('connecting') { <div class="empty"><div class="empty-text">Connecting to your family…</div></div> }
+      @case ('connecting') { 
+        <div class="empty"><div class="empty-text">Connecting to your family…</div></div>
+        @if (family.slow()) {
+          <div class="card"><div class="card-body about-text">
+            <p><b>This is taking longer than usual.</b> Please check:</p>
+            <ul>
+              <li>You have an internet connection.</li>
+              @if (!family.connection()?.member) {
+                <li>The <b>Firestore</b> database exists (not only a Realtime Database), and its ID is <code>(default)</code>.</li>
+                <li>If you made the database just now, wait a minute.</li>
+              }
+            </ul>
+            <button class="btn btn-primary family-btn" (click)="reload()">Try again</button>
+            @if (!family.connection()?.member) { <button class="btn btn-outline family-btn" (click)="cancel()">Back to setup</button> }
+          </div></div>
+        }
+      }
 
       @case ('failed') {
         <div class="card"><div class="card-body">
@@ -143,10 +141,8 @@ export class FamilyPage {
   protected readonly family = inject(FamilyService);
   private readonly store = inject(BudgetStore);
   private readonly toast = inject(ToastService);
-  protected readonly rules = rules;
 
   protected readonly inviteText = signal('');
-  protected readonly configText = signal('');
   protected readonly email = signal('');
   protected readonly password = signal('');
   protected readonly name = signal('');
@@ -160,12 +156,6 @@ export class FamilyPage {
   protected useInvite(): void {
     const err = this.family.useInvite(this.inviteText());
     if (err) this.toast.show(err, 'err');
-  }
-
-  protected connect(): void {
-    const config = parseConfig(this.configText());
-    if (!config) return this.toast.show('Paste the whole firebaseConfig block', 'err');
-    void this.family.connect(config);
   }
 
   protected signIn(): Promise<void> {

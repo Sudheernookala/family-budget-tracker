@@ -1,4 +1,4 @@
-import { makeInviteLink, newInviteCode, parseConfig, parseInvite } from './invite';
+import { makeInviteLink, missingSettings, newInviteCode, parseConfig, parseInvite } from './invite';
 
 const config = { apiKey: 'AIzaTest_-1', authDomain: 'fam.firebaseapp.com', projectId: 'fam', appId: '1:2:web:3' };
 
@@ -12,6 +12,7 @@ describe('invite', () => {
     expect(parseConfig(js)).toEqual(config);
     expect(parseConfig(JSON.stringify(config))).toEqual(config);
     expect(parseConfig('apiKey: "x"')).toBeNull();
+    expect(missingSettings('apiKey: "x"')).toEqual(['authDomain', 'projectId', 'appId']);
   });
 
   it('puts the settings and code in a link and reads them back', () => {

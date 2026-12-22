@@ -50,6 +50,8 @@ export class FamilyService {
 
   readonly connection = signal<Connection | null>(loadConnection());
   readonly status = signal<FamilyStatus>('off');
+  /** Connecting for more than 10 seconds: time to tell the user what to check. */
+  readonly slow = signal(false);
   readonly email = signal('');
   readonly uid = signal('');
   readonly ownerUid = signal('');
@@ -84,6 +86,12 @@ export class FamilyService {
       const { ym, list } = this.monthExpenses();
       if (ym) state[ym] = { ...(state[ym] ?? { totalBudget: 0, catBudgets: {}, budgetSet: false }), expenses: list };
       this.store.sharedState.set(state);
+    });
+    effect((onCleanup) => {
+      this.slow.set(false);
+      if (this.status() !== 'connecting') return;
+      const timer = setTimeout(() => this.slow.set(true), 10000);
+      onCleanup(() => clearTimeout(timer));
     });
     // Only listen to the month on screen. That keeps a family inside Firebase's free daily limit.
     effect((onCleanup) => {
@@ -372,7 +380,7 @@ export function friendlyError(err: unknown): string {
     'auth/password-does-not-meet-requirements': 'This password is too weak. Use a longer one.',
     'auth/too-many-requests': 'Too many tries. Wait a few minutes and try again.',
     'auth/network-request-failed': 'No internet connection.',
-    'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Firebase does not accept these settings. Copy them again.',
+    'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Firebase does not accept these settings. Cancel, then copy them again in the last setup step.',
     'permission-denied': 'The family database refused this. You may not have access, or its security rules are not up to date.',
     'not-found': 'This was already deleted by someone else.',
     unavailable: 'No internet connection.',

@@ -10,12 +10,23 @@ const KEYS = ['apiKey', 'authDomain', 'projectId', 'appId'] as const;
 
 /** Reads the config from whatever the owner pasted: the whole code sample from Firebase, or just the { … } part. */
 export function parseConfig(text: string): FirebaseConfig | null {
+  const found = readSettings(text);
+  return isConfig(found) ? found : null;
+}
+
+/** Names of the settings that the pasted text does not contain. */
+export function missingSettings(text: string): string[] {
+  const found = readSettings(text);
+  return KEYS.filter((k) => !found[k]);
+}
+
+function readSettings(text: string): Partial<FirebaseConfig> {
   const out: Partial<FirebaseConfig> = {};
   for (const key of KEYS) {
     const m = text.match(new RegExp(`\\b${key}["']?\\s*:\\s*["']([^"']+)["']`));
     if (m) out[key] = m[1].trim();
   }
-  return isConfig(out) ? out : null;
+  return out;
 }
 
 function isConfig(c: unknown): c is FirebaseConfig {
