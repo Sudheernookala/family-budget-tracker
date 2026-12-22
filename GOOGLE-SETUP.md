@@ -51,33 +51,31 @@ Google's file window needs it when an invited person selects the family sheet.
 3. Under **API restrictions**, choose **Restrict key** and tick only **Google Picker API**.
 4. Click **Save** or **Create** and copy the key. It starts with `AIza`.
 
-## Step 7: Open it to everyone
+## Step 7: Choose who can log in
 1. Open https://console.cloud.google.com/auth/audience
-2. Under **Publishing status**, click **Publish app** and confirm.
+2. Under **Test users**, click **Add users** and add the Google emails of your family. This works for up to 100 people.
 
-Until you do this, only test users you add by hand can log in, at most 100.
+To open it to everyone, click **Publish app** on the same page. Google may keep that button disabled until the app has
+a home page and a privacy policy page on the **Branding** page.
 
-## Step 8: Put the two values in the app
-They go in `angular-app/src/app/core/google-config.ts`:
+## Step 8: Give the two values to GitHub, outside the code
+1. Open https://github.com/Sudheernookala/family-budget-tracker/settings/secrets/actions
+2. Click **New repository secret**. Name: `GOOGLE_CLIENT_ID`. Secret: the Client ID. Click **Add secret**.
+3. Click **New repository secret** again. Name: `GOOGLE_API_KEY`. Secret: the API key. Click **Add secret**.
+4. Open https://github.com/Sudheernookala/family-budget-tracker/settings/pages and set **Source** to **GitHub Actions**.
 
-```ts
-export const GOOGLE = {
-  clientId: '1234567890-abc.apps.googleusercontent.com',
-  apiKey: 'AIza...',
-};
-```
+GitHub hides secrets, even from you, and adds them only while it builds the app.
+**Never write them in a file of the repository.** The build stops if it finds them there.
 
-Then run `npm run publish:root` in `angular-app/` and commit the result.
-
-Both values are public in every website that uses Google login. They contain no family's data.
-GitHub may still send a warning about the API key. That is expected here, because Step 6 limits it to this website.
+The finished website still contains both values, because the browser needs them to open Google's login.
+That is the same for every website with Google login. Steps 5 and 6 make sure they work only for this website.
 
 ## If something goes wrong
 
 | What you see | What to do |
 |---|---|
 | `redirect_uri_mismatch` | Step 5: the address must match exactly, with the `/` at the end. A change can take some minutes |
-| `Access blocked` or `access_denied` | Step 7: publish the app |
+| `Access blocked` or `access_denied` | Step 7: add this person as a test user, or publish the app |
 | "turn on the Google Drive API and the Google Sheets API" | Step 2, then wait a few minutes |
 | `The API developer key is invalid` | Step 6: check the key, its website list and its API list |
 | Google's window shows no sheet | Log in with the account that was invited |

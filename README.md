@@ -102,6 +102,7 @@ Google login needs one free Google project for the whole app. The steps are in [
 
 The app is built with **Angular** and lives in [`angular-app/`](angular-app/). See [`angular-app/README.md`](angular-app/README.md) for how to run, test and build it.
 
-- The files in the repo root (`index.html`, `main-*.js`, `chunk-*.js`, `ngsw*`, `icons/` …) are the **built app**, created by `npm run publish:root`. Don't edit them by hand. After changing code in `angular-app/`, run that command and commit the result.
-- Every push to `Dev` or `main` is tested and published by [`.github/workflows/deploy-angular.yml`](.github/workflows/deploy-angular.yml). It fails if the root build is out of date.
+- The built app is not kept in the repository. GitHub builds it when `main` changes.
+- Every push to `main` is tested and published by [`.github/workflows/deploy-angular.yml`](.github/workflows/deploy-angular.yml).
+- **No credentials in the code.** The app's Google ID is kept in the repository's Secrets.
 - The old single-file version of the app is kept in [`legacy/`](legacy/) for reference.

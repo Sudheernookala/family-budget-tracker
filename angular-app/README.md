@@ -2,7 +2,7 @@
 
 For what the app does and how to use it, see the [main README](../README.md).
 
-Mobile-first Angular version of the budget tracker in the repo root (`../index.html`).
+The Family Budget app.
 It uses its own browser storage (`fbt1`), separate from the personal Budget Tracker (`bgt3`).
 
 ## Features
@@ -29,18 +29,17 @@ npx ng build --base-href /family-budget-tracker/
 ```
 
 ## Family sharing
-- `src/app/core/google.ts` does the Google login and requests. `google-config.ts` holds the app's public Google ID (see [`GOOGLE-SETUP.md`](../GOOGLE-SETUP.md)).
+- `src/app/core/google.ts` does the Google login and requests. `google-config.ts` receives the app's Google ID while building (see [`GOOGLE-SETUP.md`](../GOOGLE-SETUP.md)).
 - `src/app/core/sheet-data.ts` describes how the family sheet is organised.
 - `src/app/core/family.service.ts` finds the family's sheet, keeps it in step with this device and feeds `BudgetStore`.
 
 ## Deploy
-After any code change, run this and commit the changed files in the repo root:
-```bash
-npm run publish:root
-```
-It builds the app and copies it to the repo root, so GitHub Pages serves the new app even when
-Pages is set to "Deploy from a branch". `.pages-files` lists what it put there.
+GitHub builds and publishes the app when `main` changes. The built files are not kept in the repository.
 
-`.github/workflows/deploy-angular.yml` runs the tests on every push to `Dev` or `main`, checks
-that the root build is up to date, and publishes it. Recommended setting:
-**Settings → Pages → Source → GitHub Actions**.
+To build it yourself:
+
+```bash
+GOOGLE_CLIENT_ID=... GOOGLE_API_KEY=... npm run build:site
+```
+
+**Never write these values in a file of this repository.** GitHub takes them from the repository's Secrets.

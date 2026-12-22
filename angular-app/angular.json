@@ -33,7 +33,11 @@
               "core-js",
               "raf",
               "rgbcolor"
-            ]
+            ],
+            "define": {
+              "GOOGLE_CLIENT_ID": "''",
+              "GOOGLE_API_KEY": "''"
+            }
           },
           "configurations": {
             "production": {
