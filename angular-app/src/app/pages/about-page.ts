@@ -159,7 +159,7 @@ import { CurrencyService } from '../core/currency.service';
           <li>Changes appear on the other phones by themselves. Without internet, they are sent when you are online again.</li>
           <li>If two people edit the same expense, the last change wins.</li>
           <li><b>Logging out</b> does not delete anything. Log in again and all your data comes back.</li>
-          <li><b>Laptop, tablet or new phone?</b> On the Family tab (Admin tab for the admin), send yourself the <b>device link</b>. Open it once on the other device and log in with the same account.</li>
+          <li><b>Laptop, tablet or new phone?</b> Every family has its own link to the app. Find it on the Family tab (Admin tab for the admin), open it on the other device and log in with the same account. Save it as a bookmark or on the Home Screen.</li>
         </ul>
       </div>
     </details>

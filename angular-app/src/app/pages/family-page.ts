@@ -57,11 +57,11 @@ import { ToastService } from '../core/toast.service';
       }
 
       <div class="card">
-        <div class="card-header">💻 Use your other devices</div>
+        <div class="card-header">🔗 Your family's link to the app</div>
         <div class="card-body">
-          <p class="family-text">Send this link to <b>yourself</b> and open it once on your laptop, phone or tablet. Then log in with the same account. It does not let new people in.</p>
-          <button class="btn btn-outline" (click)="share(family.deviceLink(), 'Open our family budget and log in:')">📤 Send device link</button>
-          <button class="btn btn-outline family-btn" (click)="copy(family.deviceLink(), 'Link copied ✓')">📋 Copy device link</button>
+          <p class="family-text">Everyone who is already in the family opens the app with this link, on any phone, laptop or tablet, and only has to log in. <b>Save it as a bookmark or on the Home Screen.</b> It does not let new people in.</p>
+          <button class="btn btn-outline" (click)="share(family.familyLink(), 'Our family budget. Open this link and log in:')">📤 Send family link</button>
+          <button class="btn btn-outline family-btn" (click)="copy(family.familyLink(), 'Link copied ✓')">📋 Copy family link</button>
         </div>
       </div>
 

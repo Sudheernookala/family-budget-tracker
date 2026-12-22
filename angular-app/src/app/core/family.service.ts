@@ -4,7 +4,6 @@ import type { Auth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import { BudgetStore, SharedBackend } from './budget.store';
 import { CurrencyService } from './currency.service';
-import { DEFAULT_FAMILY } from './default-family';
 import { FirebaseConfig, Invite, makeInviteLink, newInviteCode, parseConfig, parseInvite } from './invite';
 import { Category, Expense, MonthData } from './models';
 import { ToastService } from './toast.service';
@@ -37,13 +36,10 @@ export type FamilyStatus = 'off' | 'connecting' | 'signedOut' | 'noFamily' | 're
 
 function loadConnection(): Connection | null {
   try {
-    const saved: Connection | null = JSON.parse(localStorage.getItem(CONNECTION_KEY) || 'null');
-    if (saved) return saved;
+    return JSON.parse(localStorage.getItem(CONNECTION_KEY) || 'null');
   } catch {
-    // Unreadable: treat it as not connected.
+    return null;
   }
-  const alone = localStorage.getItem(ALONE_KEY) === '1';
-  return DEFAULT_FAMILY && !alone ? { config: DEFAULT_FAMILY, known: true } : null;
 }
 
 type Fb = typeof import('./firebase');
@@ -67,13 +63,11 @@ export class FamilyService {
   readonly members = signal<Member[]>([]);
   readonly notice = signal('');
   readonly isOwner = computed(() => !!this.uid() && this.uid() === this.ownerUid());
-  /** Opens the family on another device of someone who is already in it. Not a secret: signing in is still needed. */
-  readonly deviceLink = computed(() => {
+  /** This family's own address for the app. It names the database but lets nobody in: logging in is still needed. */
+  readonly familyLink = computed(() => {
     const c = this.connection();
     return c ? makeInviteLink(appAddress(), { config: c.config }) : '';
   });
-  /** Connected to the family that is built into the app. */
-  readonly isDefault = computed(() => !!DEFAULT_FAMILY && this.connection()?.config.projectId === DEFAULT_FAMILY.projectId);
   readonly invited = computed(() => !!this.connection()?.code);
   /** The person chose to use the app on this device only. */
   readonly alone = signal(localStorage.getItem(ALONE_KEY) === '1');
@@ -98,6 +92,7 @@ export class FamilyService {
     this.readInviteFromAddress();
     window.addEventListener('hashchange', () => this.readInviteFromAddress());
     if (this.connection() && this.status() === 'off') void this.start();
+    this.showFamilyLink();
 
     // Hand the shared data to the store in the shape it already uses.
     effect(() => {
@@ -123,20 +118,17 @@ export class FamilyService {
   // ── Connecting ─────────────────────────────────────────────────────────────
   /** Owner: use this Firebase project. */
   connect(config: FirebaseConfig): Promise<void> {
-    const started = this.status() !== 'off';
     this.saveConnection({ config });
-    if (started) location.reload(); // Firebase can be started only once per page
-    return started ? Promise.resolve() : this.start();
+    return this.start();
   }
 
   useAlone(on: boolean): void {
     if (on) localStorage.setItem(ALONE_KEY, '1');
     else localStorage.removeItem(ALONE_KEY);
     this.alone.set(on);
-    if (!on && DEFAULT_FAMILY) location.reload();
   }
 
-  /** Accepts an invite link, a device link or a pasted firebaseConfig. Returns an error message, or null if it worked. */
+  /** Accepts an invite link, a family link or a pasted firebaseConfig. Returns an error message, or null if it worked. */
   useLink(text: string): string | null {
     const config = parseConfig(text);
     const invite = parseInvite(text) ?? (config ? { config } : null);
@@ -255,17 +247,19 @@ export class FamilyService {
     this.store.shared.set(this.backend());
     this.status.set('ready');
     void navigator.storage?.persist?.(); // ask the browser not to clear the login by itself
-    this.prepareIphoneInstall();
+    this.showFamilyLink();
   }
 
   /**
-   * On iPhone and iPad an installed app does not share the browser's data, so it would not know the family.
-   * Without a manifest, "Add to Home Screen" saves the address as it is now, so put the device link in it.
+   * Keep the family link in the address bar, so a bookmark or Home Screen icon always opens this family,
+   * even if the browser has cleared the app's data.
    */
-  private prepareIphoneInstall(): void {
-    if (!('standalone' in navigator) || location.hash) return;
-    document.querySelector('link[rel="manifest"]')?.remove();
-    history.replaceState(null, '', new URL(this.deviceLink()).hash);
+  private showFamilyLink(): void {
+    const c = this.connection();
+    if (!c || c.code) return; // an invite must not end up in a bookmark
+    history.replaceState(null, '', new URL(this.familyLink()).hash);
+    // iPhone and iPad save the address as it is now only when the page has no manifest.
+    if ('standalone' in navigator) document.querySelector('link[rel="manifest"]')?.remove();
   }
 
   private listenToMonth(ym: string): () => void {

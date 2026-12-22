@@ -36,7 +36,7 @@ function isConfig(c: unknown): c is FirebaseConfig {
 
 export interface Invite {
   config: FirebaseConfig;
-  /** Lets one new person join. Missing in a device link, which only tells a device which family to open. */
+  /** Lets one new person join. Missing in a family link, which only says which family to open. */
   code?: string;
 }
 

@@ -75,7 +75,7 @@ On the Log tab, tap **⬇ PDF** to download the month, or **📋 Copy** to copy 
 3. **Family member:** open the link, log in with Google or with an email and password, enter your name and tap **Join**.
    On an iPhone, first add the app to the Home Screen, open it from there, tap **Continue with Google** and paste the link when asked.
 
-4. **Your other devices:** on the **Family** tab, tap **Send device link**, open it once on the other device and log in with the same account.
+4. **Your other devices:** every family has its own link to the app. On the **Admin** or **Family** tab, tap **Send family link**, open it on the other device and log in. Save it as a bookmark or on the Home Screen.
 
 | | Admin | Member |
 |---|---|---|
