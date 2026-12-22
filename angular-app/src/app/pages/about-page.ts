@@ -153,7 +153,7 @@ import { CurrencyService } from '../core/currency.service';
       <div class="about-text">
         <ul>
           <li>Sharing is optional. One person, the <b>admin</b>, logs in with Google and taps <b>Create family</b>. The app makes one Google sheet in the admin's Drive.</li>
-          <li>The admin invites each person by their <b>Google email</b>. They open the invite link, log in and select the family sheet once.</li>
+          <li>The admin enters each person's <b>Google email</b> and sends them the link by email or WhatsApp. They open it, log in and select the family sheet once.</li>
           <li><b>Laptop, tablet or new phone?</b> Open the app and log in with the same Google account. Nothing else is needed.</li>
           <li><b>Everyone</b> can add, edit and delete all expenses. <b>Only the admin</b> can change budgets, categories, the currency and who is in the family.</li>
           <li>Changes of others appear within about 20 seconds. Without internet, yours are kept on this device and sent the next time the app is open and online.</li>

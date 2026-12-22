@@ -71,7 +71,7 @@ On the Log tab, tap **⬇ PDF** to download the month, or **📋 Copy** to copy 
 
 ### 8. Share with your family (optional)
 1. **Admin, once:** tap **Continue with Google**, then **Create family**. The app makes one Google sheet in your Drive. There is nothing else to set up.
-2. **Admin:** on the **Admin** tab, enter the person's Google email and tap **Invite**. Google emails them the link.
+2. **Admin:** on the **Admin** tab, enter the person's Google email and tap **Invite**. Then send them the link by email or WhatsApp.
 3. **Family member:** open the link, log in with that Google account, and select the family sheet once.
 4. **Your other devices:** open the app and log in with the same Google account.
 

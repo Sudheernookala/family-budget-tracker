@@ -286,17 +286,16 @@ export class FamilyService {
     return true;
   }
 
-  async invitePerson(rawEmail: string): Promise<void> {
+  /** Gives this Google account access. Returns the email address as saved. */
+  async invitePerson(rawEmail: string): Promise<string> {
     const email = rawEmail.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Enter the Google email address of the person.');
     if (this.members().some((m) => m.email === email)) throw new Error('This person is already in the list.');
-    const params = new URLSearchParams({
-      sendNotificationEmail: 'true',
-      emailMessage: `${this.session()!.name} invites you to the family budget. Open this link in your browser and log in with this Google account: ${this.inviteLink()}`,
-      fields: 'id',
-    });
+    // No email from Google: its button opens the sheet instead of the app. The admin sends the app's link.
+    const params = new URLSearchParams({ sendNotificationEmail: 'false', fields: 'id' });
     await this.google.request(`${DRIVE}/${this.session()!.fileId}/permissions?${params}`, 'POST', { type: 'user', role: 'writer', emailAddress: email });
     await this.refreshPeople();
+    return email;
   }
 
   async removeMember(email: string): Promise<void> {

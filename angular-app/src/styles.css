@@ -615,3 +615,4 @@ app-setup-guide { display: block; scroll-margin-top: 130px; }
 .person-side { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .login-small { font-size: 0.75rem; color: var(--gray); margin-top: 14px; line-height: 1.5; }
 .sheet-link { text-align: center; text-decoration: none; }
+.send-link { border-top: 1px solid var(--border, #e2e8f0); }
