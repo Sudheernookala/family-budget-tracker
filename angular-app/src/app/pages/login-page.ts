@@ -53,7 +53,7 @@ import { SetupGuide, savedSetupStep } from '../shared/setup-guide';
         <div class="card">
           <div class="card-body login">
             <h2 class="login-title">Which family?</h2>
-            <p class="family-text">This device doesn't know your family yet. Paste the link you got from your family. <b>You do this only once on this device.</b></p>
+            <p class="family-text">{{ family.isDefault() ? 'Paste the link of the other family.' : "This device doesn't know your family yet. Paste the link you got from your family." }} <b>You do this only once on this device.</b></p>
             <input class="form-input" aria-label="Family link" placeholder="https://…#join=…" autocomplete="off" [(ngModel)]="linkText" (keydown.enter)="useLink()" />
             <button class="btn btn-primary family-btn" (click)="useLink()">Continue</button>
             <details class="setup-help"><summary>Where do I find the link?</summary>
@@ -63,6 +63,7 @@ import { SetupGuide, savedSetupStep } from '../shared/setup-guide';
                 <li><b>Are you the admin, and logged in nowhere?</b> Paste the <code>firebaseConfig</code> from your Firebase project settings instead.</li>
               </ul>
             </details>
+            @if (family.isDefault()) { <button type="button" class="btn btn-outline family-btn" (click)="view.set('setup')">Create a new family</button> }
             <button type="button" class="btn btn-outline family-btn" (click)="view.set('login')">← Back</button>
           </div>
         </div>
@@ -137,11 +138,11 @@ export class LoginPage {
   private readonly store = inject(BudgetStore);
   private readonly toast = inject(ToastService);
 
-  /** Only matters while this device is not connected to a family. */
+  /** The person can leave the login form to choose or create another family. */
   protected readonly view = signal<'login' | 'link' | 'setup'>('login');
   protected readonly screen = computed(() => {
     const status = this.family.status();
-    if (status === 'off') return this.view();
+    if (status === 'off' || (this.view() !== 'login' && status !== 'connecting')) return this.view();
     return status === 'signedOut' ? 'login' : status;
   });
   protected readonly setupStep = savedSetupStep();
@@ -160,6 +161,7 @@ export class LoginPage {
     effect(() => {
       const c = this.family.connection();
       if (c) this.isNew.set(!c.member && !c.known);
+      this.view.set('login'); // a family was just chosen: continue with logging in
     });
     effect(() => {
       const name = this.family.accountName();
@@ -184,8 +186,9 @@ export class LoginPage {
   protected useLink(): void {
     this.family.notice.set('');
     const err = this.family.useLink(this.linkText());
-    if (err) this.family.notice.set(err);
-    else this.toast.show('Family found ✓ Now log in');
+    if (err) return this.family.notice.set(err);
+    this.view.set('login');
+    this.toast.show('Family found ✓ Now log in');
   }
 
   protected reset(): Promise<void> {
@@ -217,6 +220,7 @@ export class LoginPage {
   }
 
   protected disconnect(): void {
+    if (this.family.isDefault()) return this.view.set('link');
     if (confirm('Use a different family on this device? To come back you need a device link or an invite link. Nothing in the family database is deleted.')) this.cancel();
   }
 

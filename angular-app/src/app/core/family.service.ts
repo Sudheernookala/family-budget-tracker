@@ -4,6 +4,7 @@ import type { Auth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import { BudgetStore, SharedBackend } from './budget.store';
 import { CurrencyService } from './currency.service';
+import { DEFAULT_FAMILY } from './default-family';
 import { FirebaseConfig, Invite, makeInviteLink, newInviteCode, parseConfig, parseInvite } from './invite';
 import { Category, Expense, MonthData } from './models';
 import { ToastService } from './toast.service';
@@ -36,10 +37,13 @@ export type FamilyStatus = 'off' | 'connecting' | 'signedOut' | 'noFamily' | 're
 
 function loadConnection(): Connection | null {
   try {
-    return JSON.parse(localStorage.getItem(CONNECTION_KEY) || 'null');
+    const saved: Connection | null = JSON.parse(localStorage.getItem(CONNECTION_KEY) || 'null');
+    if (saved) return saved;
   } catch {
-    return null;
+    // Unreadable: treat it as not connected.
   }
+  const alone = localStorage.getItem(ALONE_KEY) === '1';
+  return DEFAULT_FAMILY && !alone ? { config: DEFAULT_FAMILY, known: true } : null;
 }
 
 type Fb = typeof import('./firebase');
@@ -68,6 +72,8 @@ export class FamilyService {
     const c = this.connection();
     return c ? makeInviteLink(appAddress(), { config: c.config }) : '';
   });
+  /** Connected to the family that is built into the app. */
+  readonly isDefault = computed(() => !!DEFAULT_FAMILY && this.connection()?.config.projectId === DEFAULT_FAMILY.projectId);
   readonly invited = computed(() => !!this.connection()?.code);
   /** The person chose to use the app on this device only. */
   readonly alone = signal(localStorage.getItem(ALONE_KEY) === '1');
@@ -117,14 +123,17 @@ export class FamilyService {
   // ── Connecting ─────────────────────────────────────────────────────────────
   /** Owner: use this Firebase project. */
   connect(config: FirebaseConfig): Promise<void> {
+    const started = this.status() !== 'off';
     this.saveConnection({ config });
-    return this.start();
+    if (started) location.reload(); // Firebase can be started only once per page
+    return started ? Promise.resolve() : this.start();
   }
 
   useAlone(on: boolean): void {
     if (on) localStorage.setItem(ALONE_KEY, '1');
     else localStorage.removeItem(ALONE_KEY);
     this.alone.set(on);
+    if (!on && DEFAULT_FAMILY) location.reload();
   }
 
   /** Accepts an invite link, a device link or a pasted firebaseConfig. Returns an error message, or null if it worked. */
