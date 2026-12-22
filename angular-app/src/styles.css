@@ -602,3 +602,5 @@ button.cat-bar.selected { background: #f3f6fb; }
 .setup-help { font-size: 0.8rem; color: var(--gray); margin-top: 8px; }
 .setup-nav { margin-top: 16px; }
 app-setup-guide { display: block; scroll-margin-top: 130px; }
+.family-or { text-align: center; font-size: 0.78rem; color: var(--gray); margin: 14px 0 10px; }
+.family-link { background: none; border: none; padding: 4px; font: inherit; font-weight: 700; color: var(--blue2); text-decoration: underline; cursor: pointer; }

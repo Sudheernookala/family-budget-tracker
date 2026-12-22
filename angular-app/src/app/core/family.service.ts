@@ -18,8 +18,8 @@ interface Connection {
   code?: string;
   /** True once this device has opened the family. From then on, device-only data is never shown in its place. */
   member?: boolean;
-  /** Signed out here. The settings are kept, so signing in again needs only email and password. */
-  signedOut?: boolean;
+  /** The family exists, but nobody is signed in here: after signing out, or on a new device. */
+  known?: boolean;
 }
 
 export interface Member {
@@ -55,14 +55,21 @@ export class FamilyService {
   /** Connecting for more than 10 seconds: time to tell the user what to check. */
   readonly slow = signal(false);
   readonly email = signal('');
+  /** Name from the Google account, to fill in the name box. */
+  readonly accountName = signal('');
   readonly uid = signal('');
   readonly ownerUid = signal('');
   readonly members = signal<Member[]>([]);
   readonly notice = signal('');
   readonly isOwner = computed(() => !!this.uid() && this.uid() === this.ownerUid());
+  /** Opens the family on another device of someone who is already in it. Not a secret: signing in is still needed. */
+  readonly deviceLink = computed(() => {
+    const c = this.connection();
+    return c ? makeInviteLink(appAddress(), { config: c.config }) : '';
+  });
   readonly invited = computed(() => !!this.connection()?.code);
   /** The family's data is not available yet. The other tabs stay closed so nothing is saved in the wrong place. */
-  readonly blocked = computed(() => (!!this.connection()?.member || !!this.connection()?.signedOut) && this.status() !== 'ready');
+  readonly blocked = computed(() => (!!this.connection()?.member || !!this.connection()?.known) && this.status() !== 'ready');
 
   private fb!: Fb;
   private app!: FirebaseApp;
@@ -118,8 +125,11 @@ export class FamilyService {
 
   private acceptInvite({ config, code }: Invite): string | null {
     const now = this.connection();
-    if (now?.member) return 'This device is already in a family. Sign out first.';
-    this.saveConnection({ config, code });
+    if (now?.member) {
+      if (!code && now.config.projectId === config.projectId) return null; // already open here
+      return 'This device is already in a family. Sign out and remove it first.';
+    }
+    this.saveConnection(code ? { config, code } : { config, known: true });
     // Firebase can be started only once per page, so switching projects needs a fresh page.
     if (now && this.status() !== 'off') location.reload();
     else void this.start();
@@ -146,7 +156,10 @@ export class FamilyService {
     try {
       const fb = (this.fb = await import('./firebase'));
       this.app = fb.initializeApp(config);
-      this.auth = fb.initializeAuth(this.app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence] });
+      this.auth = fb.initializeAuth(this.app, {
+        persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence],
+        popupRedirectResolver: fb.browserPopupRedirectResolver,
+      });
       this.db = fb.initializeFirestore(this.app, {
         localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }),
       });
@@ -161,6 +174,7 @@ export class FamilyService {
         this.stopMe?.();
         this.uid.set(user?.uid ?? '');
         this.email.set(user?.email ?? '');
+        this.accountName.set((user?.displayName ?? '').slice(0, 30));
         if (user) this.watchMembership(user.uid);
         else this.status.set('signedOut');
       });
@@ -245,6 +259,17 @@ export class FamilyService {
     else await this.fb.signInWithEmailAndPassword(this.auth, email, password);
   }
 
+  async signInWithGoogle(): Promise<void> {
+    const google = new this.fb.GoogleAuthProvider();
+    google.setCustomParameters({ prompt: 'select_account' }); // people may have several Google accounts
+    await this.fb.signInWithPopup(this.auth, google);
+  }
+
+  /** Signed in with an account that is not in the family: go back and pick another one. */
+  switchAccount(): Promise<void> {
+    return this.fb.signOut(this.auth);
+  }
+
   resetPassword(email: string): Promise<void> {
     return this.fb.sendPasswordResetEmail(this.auth, email);
   }
@@ -259,7 +284,7 @@ export class FamilyService {
       new Promise<boolean>((r) => setTimeout(() => r(false), 4000)),
     ]);
     if (!sent) throw new Error('Some changes are not sent yet. Go online, wait a moment and try again.');
-    await this.forget('', { config: this.connection()!.config, signedOut: true });
+    await this.forget('', { config: this.connection()!.config, known: true });
   }
 
   private async forget(notice: string, keep: Connection | null = null): Promise<void> {
@@ -328,7 +353,7 @@ export class FamilyService {
     const { fb, db } = this;
     const code = newInviteCode();
     await fb.setDoc(fb.doc(db, 'invites', code), { expiresAt: fb.Timestamp.fromMillis(Date.now() + INVITE_DAYS * 86400000) });
-    return makeInviteLink(new URL('.', document.baseURI).href, { config: this.connection()!.config, code });
+    return makeInviteLink(appAddress(), { config: this.connection()!.config, code });
   }
 
   removeMember(uid: string): Promise<void> {
@@ -370,16 +395,25 @@ export class FamilyService {
   }
 }
 
+function appAddress(): string {
+  return new URL('.', document.baseURI).href;
+}
+
 /** Turns a Firebase error into something the user can act on. */
 export function friendlyError(err: unknown): string {
   const code = (err as { code?: string } | null)?.code ?? '';
   const known: Record<string, string> = {
-    'auth/operation-not-allowed': 'Email sign-in is off. In Firebase, open Authentication and turn on Email/Password.',
-    'auth/configuration-not-found': 'Sign-in is not set up. In Firebase, open Authentication and turn on Email/Password.',
+    'auth/operation-not-allowed': 'This way to sign in is off. The owner can turn it on in Firebase: Authentication, then Sign-in method.',
+    'auth/configuration-not-found': 'Sign-in is not set up. The owner can turn it on in Firebase: Authentication, then Sign-in method.',
     'auth/email-already-in-use': 'This email already has an account here. Choose "I have an account".',
     'auth/invalid-credential': 'Wrong email or password.',
     'auth/user-not-found': 'Wrong email or password.',
     'auth/wrong-password': 'Wrong email or password.',
+    'auth/unauthorized-domain': `Google sign-in is not allowed for this address yet. In Firebase, open Authentication, Settings, Authorized domains, and add ${location.hostname}`,
+    'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this page and try again.',
+    'auth/popup-closed-by-user': 'The Google window was closed before you finished.',
+    'auth/cancelled-popup-request': 'The Google window was closed before you finished.',
+    'auth/operation-not-supported-in-this-environment': 'Google sign-in does not work here. Use email and password.',
     'auth/invalid-email': 'This email address is not valid.',
     'auth/weak-password': 'Use a password with at least 6 characters.',
     'auth/password-does-not-meet-requirements': 'This password is too weak. Use a longer one.',

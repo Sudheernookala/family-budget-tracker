@@ -46,17 +46,19 @@ const CONSOLE = 'https://console.firebase.google.com';
               <div class="setup-check">✅ <b>It worked if</b> you see a page with your project's name at the top.</div>
             }
             @case (2) {
-              <p>This lets each family member sign in with their own email and password.</p>
+              <p>This lets each family member sign in with their own Google account, or with an email and password.</p>
               <a class="btn btn-outline setup-link" [href]="links.auth" target="_blank" rel="noopener">Open sign-in settings ↗</a>
               <ol>
                 <li>If Firebase asks, choose the project you just made.</li>
                 <li>If you see <b>Get started</b>, click it.</li>
                 <li>Open the <b>Sign-in method</b> tab.</li>
-                <li>In the list, click <b>Email/Password</b>.</li>
-                <li>Turn on the <b>first</b> switch, <b>Email/Password</b>. Leave the second one, <b>Email link</b>, off.</li>
-                <li>Click <b>Save</b>.</li>
+                <li><b>Email:</b> click <b>Email/Password</b>. Turn on the <b>first</b> switch, leave <b>Email link</b> off, and click <b>Save</b>.</li>
+                <li><b>Google:</b> click <b>Add new provider</b>, then <b>Google</b>. Turn on <b>Enable</b>, choose your email as the <b>support email</b>, and click <b>Save</b>.</li>
+                <li><b>Allow this app:</b> open the <b>Settings</b> tab, then <b>Authorized domains</b>. Click <b>Add domain</b>, enter the address below and click <b>Add</b>.
+                  <button class="btn btn-green family-btn" (click)="copyDomain()">📋 Copy {{ domain }}</button>
+                </li>
               </ol>
-              <div class="setup-check">✅ <b>It worked if</b> the list shows <b>Email/Password</b> as <b>Enabled</b>.</div>
+              <div class="setup-check">✅ <b>It worked if</b> the list shows <b>Email/Password</b> and <b>Google</b> as <b>Enabled</b>, and the domain list shows <b>{{ domain }}</b>.</div>
               <p class="setup-help"><b>Can't find it?</b> In the left menu, look for <b>Authentication</b>, under <b>Security</b> or <b>Build</b>.</p>
             }
             @case (3) {
@@ -117,7 +119,7 @@ const CONSOLE = 'https://console.firebase.google.com';
                 <div class="setup-warn" role="status">⚠️ Not complete yet. Missing: <b>{{ missing() }}</b>. Copy the whole block again.</div>
               }
               <p class="setup-help"><b>Already registered the app?</b> Open project settings again. The code is under <b>Your apps</b>, with <b>Config</b> selected.</p>
-              <p class="setup-help">After you connect, you create your own account for this app and name yourself. Then you can invite your family.</p>
+              <p class="setup-help">After you connect, you sign in with Google or email and enter your name. Then you can invite your family.</p>
             }
           }
 
@@ -139,7 +141,8 @@ export class SetupGuide {
   private readonly toast = inject(ToastService);
 
   protected readonly rules = rules;
-  protected readonly titles = ['Create your project', 'Turn on email sign-in', 'Create the database', 'Add the security rules', 'Connect this app'];
+  protected readonly domain = location.hostname;
+  protected readonly titles = ['Create your project', 'Turn on sign-in', 'Create the database', 'Add the security rules', 'Connect this app'];
   // "_" makes Firebase ask which project to open.
   protected readonly links = {
     home: CONSOLE,
@@ -162,12 +165,20 @@ export class SetupGuide {
     document.querySelector('app-setup-guide')?.scrollIntoView({ block: 'start' });
   }
 
-  protected async copyRules(): Promise<void> {
+  protected copyRules(): Promise<void> {
+    return this.copy(this.rules, 'Rules copied ✓', 'Copy failed. Open "Show the rules" below.');
+  }
+
+  protected copyDomain(): Promise<void> {
+    return this.copy(this.domain, 'Address copied ✓', 'Copy failed. Type it by hand.');
+  }
+
+  private async copy(text: string, done: string, failed: string): Promise<void> {
     try {
-      await navigator.clipboard.writeText(this.rules);
-      this.toast.show('Rules copied ✓');
+      await navigator.clipboard.writeText(text);
+      this.toast.show(done);
     } catch {
-      this.toast.show('Copy failed. Open "Show the rules" below.', 'err');
+      this.toast.show(failed, 'err');
     }
   }
 

@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { BudgetStore } from '../core/budget.store';
 import { FamilyService, Member, friendlyError } from '../core/family.service';
@@ -58,9 +58,11 @@ import { SetupGuide } from '../shared/setup-guide';
           <div class="card-header">🔑 {{ isNew() ? 'Create your account' : 'Sign in' }}</div>
           <form class="card-body" (ngSubmit)="signIn()">
             <p class="family-text">
-              {{ family.invited() ? 'You were invited to a family.' : 'This is your account for the family.' }}
-              Each person uses their own email and password. Database: <b>{{ family.connection()?.config?.projectId }}</b>
+              {{ family.invited() ? 'You were invited to a family.' : 'Sign in to open your family.' }}
+              Each person uses their own account. Database: <b>{{ family.connection()?.config?.projectId }}</b>
             </p>
+            <button type="button" class="btn btn-primary" (click)="google()" [disabled]="busy()">Continue with Google</button>
+            <div class="family-or">or use email and password</div>
             <div class="form-row">
               <label class="form-label" for="famEmail">Email</label>
               <input class="form-input" id="famEmail" name="email" type="email" autocomplete="username" [(ngModel)]="email" />
@@ -69,10 +71,10 @@ import { SetupGuide } from '../shared/setup-guide';
               <label class="form-label" for="famPass">Password</label>
               <input class="form-input" id="famPass" name="password" type="password" [attr.autocomplete]="isNew() ? 'new-password' : 'current-password'" [(ngModel)]="password" />
             </div>
-            <button class="btn btn-primary" [disabled]="busy()">{{ isNew() ? 'Create account' : 'Sign in' }}</button>
+            <button class="btn btn-outline" [disabled]="busy()">{{ isNew() ? 'Create account' : 'Sign in' }}</button>
             <button type="button" class="btn btn-outline family-btn" (click)="isNew.set(!isNew())">{{ isNew() ? 'I have an account' : 'I need an account' }}</button>
             @if (!isNew()) { <button type="button" class="btn btn-outline family-btn" (click)="reset()">Forgot password</button> }
-            @if (family.connection()?.signedOut) {
+            @if (family.connection()?.known) {
               <button type="button" class="btn btn-danger-soft family-btn" (click)="disconnect()">Remove family from this device</button>
             } @else if (!family.connection()?.member) {
               <button type="button" class="btn btn-danger-soft family-btn" (click)="cancel()">Cancel</button>
@@ -82,6 +84,15 @@ import { SetupGuide } from '../shared/setup-guide';
       }
 
       @case ('noFamily') {
+        <div class="info-banner">Signed in as {{ family.email() }}.
+          <button type="button" class="family-link" (click)="family.switchAccount()">Use another account</button>
+        </div>
+        @if (family.connection()?.known) {
+          <div class="card"><div class="card-body">
+            <p class="family-text"><b>This account is not in the family.</b> Use the account you joined with, or ask the owner for an invite link.</p>
+            <button class="btn btn-danger-soft" (click)="disconnect()">Remove family from this device</button>
+          </div></div>
+        } @else {
         <div class="card">
           <div class="card-header">👋 {{ family.invited() ? 'Join the family' : 'Create your family' }}</div>
           <form class="card-body" (ngSubmit)="enter()">
@@ -99,6 +110,7 @@ import { SetupGuide } from '../shared/setup-guide';
             <button type="button" class="btn btn-danger-soft family-btn" (click)="cancel()">Cancel</button>
           </form>
         </div>
+        }
       }
 
       @case ('ready') {
@@ -124,11 +136,20 @@ import { SetupGuide } from '../shared/setup-guide';
               <button class="btn btn-green" (click)="invite()" [disabled]="busy()">Create invite link</button>
               @if (link()) {
                 <input class="form-input family-btn" readonly aria-label="New invite link" [value]="link()" />
-                <button class="btn btn-outline family-btn" (click)="share()">📤 Send link</button>
+                <button class="btn btn-outline family-btn" (click)="share(link(), 'Join our family budget:')">📤 Send link</button>
               }
             </div>
           </div>
         }
+
+        <div class="card">
+          <div class="card-header">💻 Use your other devices</div>
+          <div class="card-body">
+            <p class="family-text">Send this link to <b>yourself</b> and open it once on your laptop, phone or tablet. Then sign in with the same account. It does not let new people in; use an invite for that.</p>
+            <button class="btn btn-outline" (click)="share(family.deviceLink(), 'Open our family budget and sign in:')">📤 Send device link</button>
+            <button class="btn btn-outline family-btn" (click)="copy(family.deviceLink(), 'Link copied ✓')">📋 Copy device link</button>
+          </div>
+        </div>
 
         <div class="card">
           <div class="card-header">📱 This device</div>
@@ -150,7 +171,7 @@ export class FamilyPage {
   protected readonly email = signal('');
   protected readonly password = signal('');
   protected readonly name = signal('');
-  protected readonly isNew = signal(!this.family.connection()?.member && !this.family.connection()?.signedOut);
+  protected readonly isNew = signal(!this.family.connection()?.member && !this.family.connection()?.known);
   protected readonly copyData = signal(false);
   protected readonly link = signal('');
   protected readonly busy = signal(false);
@@ -168,6 +189,10 @@ export class FamilyPage {
       await this.family.signIn(this.email().trim(), this.password(), this.isNew());
       this.password.set('');
     });
+  }
+
+  protected google(): Promise<void> {
+    return this.run(() => this.family.signInWithGoogle());
   }
 
   protected reset(): Promise<void> {
@@ -201,10 +226,10 @@ export class FamilyPage {
     return this.run(async () => this.link.set(await this.family.createInvite()));
   }
 
-  protected async share(): Promise<void> {
-    if (!navigator.share) return this.copy(this.link(), 'Link copied ✓');
+  protected async share(url: string, text: string): Promise<void> {
+    if (!navigator.share) return this.copy(url, 'Link copied ✓');
     try {
-      await navigator.share({ title: 'Family Budget', text: 'Join our family budget:', url: this.link() });
+      await navigator.share({ title: 'Family Budget', text, url });
     } catch {
       // The person closed the share menu.
     }
@@ -216,7 +241,7 @@ export class FamilyPage {
   }
 
   protected signOut(): Promise<void> | void {
-    if (!confirm('Sign out? Your data stays safe in the family database. Sign in again with your email and password to see it.')) return;
+    if (!confirm('Sign out? Your data stays safe in the family database. Sign in again to see it.')) return;
     return this.run(() => this.family.signOut());
   }
 
@@ -225,7 +250,7 @@ export class FamilyPage {
   }
 
   protected disconnect(): void {
-    if (confirm('Remove the family from this device? To come back you need an invite link or the Firebase settings. The data in the family database is not deleted.')) this.cancel();
+    if (confirm('Remove the family from this device? To come back you need a device link or an invite link. The data in the family database is not deleted.')) this.cancel();
   }
 
   protected reload(): void {
@@ -239,6 +264,13 @@ export class FamilyPage {
     } catch {
       this.toast.show('Copy failed', 'err');
     }
+  }
+
+  constructor() {
+    effect(() => {
+      const name = this.family.accountName();
+      if (name && !untracked(this.name)) this.name.set(name);
+    });
   }
 
   private async run(job: () => Promise<void>): Promise<void> {

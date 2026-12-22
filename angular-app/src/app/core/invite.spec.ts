@@ -21,5 +21,6 @@ describe('invite', () => {
     expect(parseInvite(`Join us: ${link} see you`)).toEqual({ config, code });
     expect(parseInvite(link.slice(0, -10))).toBeNull();
     expect(parseInvite('hello')).toBeNull();
+    expect(parseInvite(makeInviteLink('https://a.b/c/', { config }))).toEqual({ config });
   });
 });

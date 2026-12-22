@@ -2,8 +2,8 @@
 // do not use family sharing never download it.
 export { initializeApp } from 'firebase/app';
 export {
-  browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, indexedDBLocalPersistence,
-  initializeAuth, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut,
+  GoogleAuthProvider, browserLocalPersistence, browserPopupRedirectResolver, connectAuthEmulator, createUserWithEmailAndPassword, indexedDBLocalPersistence,
+  initializeAuth, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut,
 } from 'firebase/auth';
 export {
   Timestamp, clearIndexedDbPersistence, collection, connectFirestoreEmulator, deleteDoc, deleteField, doc,

@@ -154,12 +154,12 @@ import { CurrencyService } from '../core/currency.service';
         <ul>
           <li>Sharing is optional. One person, the <b>owner</b>, sets it up once on the <b>Family</b> tab, using their own free Google Firebase project. The steps are shown there.</li>
           <li>The owner sends each person an <b>invite link</b>. It works for one person, once, for 7 days.</li>
-          <li>Everyone installs the app on their own phone and signs in with their own email and password.</li>
+          <li>Everyone installs the app on their own phone and signs in with their own Google account, or with an email and password.</li>
           <li><b>Everyone</b> can add, edit and delete all expenses. <b>Only the owner</b> can change budgets, categories, the currency and who is in the family.</li>
           <li>Changes appear on the other phones by themselves. Without internet, they are sent when you are online again.</li>
           <li>If two people edit the same expense, the last change wins.</li>
-          <li><b>Signing out</b> does not delete anything. Sign in again with your email and password and all your data comes back.</li>
-          <li><b>New phone?</b> Open any invite link from your family, choose <b>I have an account</b> and sign in. This works for the owner too.</li>
+          <li><b>Signing out</b> does not delete anything. Sign in again and all your data comes back.</li>
+          <li><b>Laptop, tablet or new phone?</b> On the Family tab, send yourself the <b>device link</b>. Open it once on the other device and sign in with the same account.</li>
         </ul>
       </div>
     </details>

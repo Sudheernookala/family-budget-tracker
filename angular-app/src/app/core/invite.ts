@@ -36,11 +36,12 @@ function isConfig(c: unknown): c is FirebaseConfig {
 
 export interface Invite {
   config: FirebaseConfig;
-  code: string;
+  /** Lets one new person join. Missing in a device link, which only tells a device which family to open. */
+  code?: string;
 }
 
 export function makeInviteLink(base: string, { config, code }: Invite): string {
-  const data = JSON.stringify([...KEYS.map((k) => config[k]), code]);
+  const data = JSON.stringify([...KEYS.map((k) => config[k]), ...(code ? [code] : [])]);
   return `${base}#join=${btoa(data).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
 }
 
@@ -50,10 +51,12 @@ export function parseInvite(text: string): Invite | null {
   if (!m) return null;
   try {
     const parts: unknown = JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')));
-    if (!Array.isArray(parts) || parts.length !== 5) return null;
+    if (!Array.isArray(parts) || parts.length < 4 || parts.length > 5) return null;
     const config = Object.fromEntries(KEYS.map((k, i) => [k, parts[i]]));
     const code: unknown = parts[4];
-    return isConfig(config) && typeof code === 'string' && /^[0-9a-f]{32}$/.test(code) ? { config, code } : null;
+    if (!isConfig(config)) return null;
+    if (parts.length === 4) return { config };
+    return typeof code === 'string' && /^[0-9a-f]{32}$/.test(code) ? { config, code } : null;
   } catch {
     return null;
   }
