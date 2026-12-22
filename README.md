@@ -14,6 +14,7 @@ A simple monthly budget app built for your phone. Set a budget, log what you spe
 
 - **Monthly budget:** set a total budget and a limit for each category.
 - **Budgets carry over:** next month uses this month's budget automatically. You don't have to enter it again.
+- **Monthly expenses:** enter rent, insurance or subscriptions once. The app adds them to every month.
 - **Calculator in the amount box:** type `2.03+3.56` and it saves **5.59**. Plus and minus both work.
 - **Your currency:** ₹, €, $, £ and 36 more. The app picks your phone's currency automatically, and you can change it on the Budget tab.
 - **Your own categories:** add categories like "Kids" or "Gym", with an emoji of your choice.

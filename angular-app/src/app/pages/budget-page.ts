@@ -6,17 +6,18 @@ import { ToastService } from '../core/toast.service';
 import { CURRENCIES, CurrencyService } from '../core/currency.service';
 import { FamilyService } from '../core/family.service';
 import { AddCategory } from '../shared/add-category';
+import { MonthlyBills } from '../shared/monthly-bills';
 
 @Component({
   selector: 'app-budget-page',
-  imports: [FormsModule, AddCategory],
+  imports: [FormsModule, AddCategory, MonthlyBills],
   template: `
     @if (store.readOnly()) {
       <div class="readonly-banner">⚠️ Past month — budget is read only. You can still add or edit expenses in the Log tab.</div>
     }
 
     @if (!store.canManage()) {
-      <div class="info-banner">👨‍👩‍👧 Only the family admin can change budgets, categories and the currency.</div>
+      <div class="info-banner">👨‍👩‍👧 Only the family admin can change budgets, monthly expenses, categories and the currency.</div>
     }
 
     @if (carriedFrom(); as from) {
@@ -64,6 +65,8 @@ import { AddCategory } from '../shared/add-category';
     </div>
 
     <button class="btn btn-primary" (click)="save()" [disabled]="store.budgetLocked()">💾 Save Budgets</button>
+
+    @if (store.isCurrentMonth() && (store.canManage() || store.bills().length)) { <app-monthly-bills /> }
 
     <div class="card">
       <div class="card-header">💱 Currency</div>

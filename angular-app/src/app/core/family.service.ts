@@ -1,4 +1,5 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { billDate, billExpenseId, dueMonths, nextMonth } from './bills';
 import { BudgetStore, SharedBackend } from './budget.store';
 import { CurrencyService } from './currency.service';
 import { GoogleError, GoogleService, appAddress } from './google';
@@ -113,6 +114,7 @@ export class FamilyService {
       const s = this.settings();
       this.store.sharedState.set(toMonths(this.data().expenses, s.budgets));
       this.store.sharedCats.set(s.categories);
+      this.store.sharedBills.set(s.bills);
       this.cur.shared.set(s.currency ?? null);
     });
     this.readInviteLink();
@@ -256,12 +258,14 @@ export class FamilyService {
     const { spreadsheetId } = await this.google.request<{ spreadsheetId: string }>(`${SHEETS}?fields=spreadsheetId`, 'POST', newSheet(`Family Budget (${name})`, this.email()));
     // Mark it, and let only the admin decide who sees it.
     const file = await this.google.request<SheetFile>(`${DRIVE}/${spreadsheetId}?fields=id,name,ownedByMe`, 'PATCH', { appProperties: MARK, writersCanShare: false });
-    const device = copyDeviceData ? this.store.deviceData() : { months: [], expenses: [], cats: [] };
+    const device = copyDeviceData ? this.store.deviceData() : { months: [], expenses: [], cats: [], bills: [] };
     this.queue({
       data: device.expenses.map((e) => expenseRow({ ...e, docId: newId(e.id), by: this.email(), byName: name }, 'save', this.email())),
       settings: [
         settingRow('currency', this.cur.code()),
         settingRow('categories', device.cats),
+        // This month's are among the copied expenses.
+        settingRow('bills', device.bills.map(({ last, ...b }) => ({ ...b, from: last ? nextMonth(last) : b.from }))),
         settingRow('people', [{ email: this.email(), admin: true }]),
         ...device.months.map(({ ym, ...budget }) => settingRow(`budget:${ym}`, budget)),
       ],
@@ -334,6 +338,7 @@ export class FamilyService {
       canEditBudget: this.isOwner,
       saveBudget: (ym, budget) => this.save({ settings: [settingRow(`budget:${ym}`, budget)] }),
       saveCats: (cats) => this.save({ settings: [settingRow('categories', cats)] }),
+      saveBills: (bills) => this.save({ settings: [settingRow('bills', bills)] }),
       addExpense: (e) => this.save({ data: [expenseRow({ ...e, docId: newId(e.id), by: this.email(), byName: this.session()!.name }, 'save', this.email())] }),
       updateExpense: (e) => row(e, 'save'),
       deleteExpense: (e) => row(e, 'delete'),
@@ -380,6 +385,7 @@ export class FamilyService {
         await this.send('data', 'Data!A1:K1');
         if (this.session()!.admin) await this.send('settings', 'Settings!A1:C1');
         await this.readSheet();
+        if (await this.addBills()) await this.readSheet();
       } while (this.syncAgain);
       this.offline.set(false);
     } catch (err) {
@@ -393,15 +399,35 @@ export class FamilyService {
   private async send(kind: keyof Cache, range: string): Promise<void> {
     const rows = this.pending()[kind];
     if (!rows.length) return;
-    await this.google.request(
-      `${SHEETS}/${this.session()!.fileId}/values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS&fields=spreadsheetId`,
-      'POST',
-      { values: rows },
-    );
+    await this.append(range, rows);
     this.sent.update((s) => ({ ...s, [kind]: [...s[kind], ...rows] }));
     const done = new Set(rows.map((r) => JSON.stringify(r)));
     const p = load(PENDING_KEY, NOTHING);
     this.savePending({ ...p, [kind]: p[kind].filter((r) => !done.has(JSON.stringify(r))) });
+  }
+
+  private append(range: string, values: Row[]): Promise<unknown> {
+    const url = `${SHEETS}/${this.session()!.fileId}/values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS&fields=spreadsheetId`;
+    return this.google.request(url, 'POST', { values });
+  }
+
+  /**
+   * Puts the monthly expenses of new months in the sheet. Any family member's device may do it.
+   * Only right after reading the sheet, and never kept for later: an old copy could undo someone's change.
+   */
+  private async addBills(): Promise<boolean> {
+    const { ids } = this.data();
+    const admin = this.members().find((m) => m.admin);
+    const rows = this.settings().bills.flatMap((b) =>
+      dueMonths(b, this.store.currentKey)
+        .filter((ym) => !ids.has(billExpenseId(b, ym)))
+        .map((ym) => {
+          const e = { id: 0, docId: billExpenseId(b, ym), date: billDate(b, ym), cat: b.cat, amount: b.amount, note: b.name, by: admin?.email, byName: admin?.name };
+          return expenseRow(e, 'save', this.email());
+        }),
+    );
+    if (rows.length) await this.append('Data!A1:K1', rows);
+    return rows.length > 0;
   }
 
   /** Reads only the rows added since last time, or everything the first time after opening. */

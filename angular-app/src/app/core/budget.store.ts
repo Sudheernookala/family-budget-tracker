@@ -1,10 +1,12 @@
 import { Injectable, Signal, computed, signal } from '@angular/core';
+import { Bill, billDate, dueMonths } from './bills';
 import { Budget, BudgetSource, CUSTOM_CAT_COLORS, Category, DEFAULT_CATS, Expense, MonthData, monthKey } from './models';
 
 /** Not "bgt3": that belongs to the personal Budget Tracker, which can run at the same web address. */
 const STORAGE_KEY = 'fbt1';
 /** User-added categories, kept apart so the month data format stays unchanged. */
 const CATS_KEY = 'fbt1-cats';
+const BILLS_KEY = 'fbt1-bills';
 
 type State = Record<string, MonthData>;
 
@@ -13,6 +15,7 @@ export interface SharedBackend {
   canEditBudget: Signal<boolean>;
   saveBudget(ym: string, budget: Budget): void;
   saveCats(cats: Category[]): void;
+  saveBills(bills: Bill[]): void;
   addExpense(e: Expense): void;
   updateExpense(e: Expense): void;
   deleteExpense(e: Expense): void;
@@ -30,6 +33,15 @@ function loadCustomCats(): Category[] {
   try {
     const cats = JSON.parse(localStorage.getItem(CATS_KEY) || '[]');
     return Array.isArray(cats) ? cats : [];
+  } catch {
+    return [];
+  }
+}
+
+function loadBills(): Bill[] {
+  try {
+    const bills = JSON.parse(localStorage.getItem(BILLS_KEY) || '[]');
+    return Array.isArray(bills) ? bills : [];
   } catch {
     return [];
   }
@@ -62,12 +74,17 @@ export class BudgetStore {
   readonly shared = signal<SharedBackend | null>(null);
   readonly sharedState = signal<State>({});
   readonly sharedCats = signal<Category[]>([]);
+  readonly sharedBills = signal<Bill[]>([]);
   /** The shared expenses of this month are still being downloaded. */
   readonly loading = signal(false);
 
   private readonly deviceState = signal<State>(loadState());
   private readonly state = computed(() => (this.shared() ? this.sharedState() : this.deviceState()));
   readonly viewKey = signal(this.currentKey);
+
+  private readonly deviceBills = signal<Bill[]>(loadBills());
+  /** Expenses that come back every month. A family's are added to the sheet by FamilyService. */
+  readonly bills = computed(() => [...(this.shared() ? this.sharedBills() : this.deviceBills())].sort((a, b) => a.day - b.day));
 
   private readonly deviceCats = signal<Category[]>(loadCustomCats());
   private readonly customCats = computed(() => (this.shared() ? this.sharedCats() : this.deviceCats()));
@@ -76,6 +93,10 @@ export class BudgetStore {
     const ym = this.viewKey();
     return [...DEFAULT_CATS, ...this.customCats().filter((c) => !c.hiddenFrom || ym < c.hiddenFrom)];
   });
+
+  constructor() {
+    this.addDeviceBills();
+  }
 
   readonly isCurrentMonth = computed(() => this.viewKey() === this.currentKey);
   /** Budgets can only be changed for the current month. Expenses can be added to any month. */
@@ -138,12 +159,13 @@ export class BudgetStore {
   }
 
   /** Everything saved on this device, for copying into a new family. */
-  deviceData(): { months: (Budget & { ym: string })[]; expenses: Expense[]; cats: Category[] } {
+  deviceData(): { months: (Budget & { ym: string })[]; expenses: Expense[]; cats: Category[]; bills: Bill[] } {
     const entries = Object.entries(this.deviceState());
     return {
       months: entries.filter(([, m]) => hasOwnBudget(m) && m.totalBudget > 0).map(([ym, m]) => ({ ym, totalBudget: m.totalBudget, catBudgets: m.catBudgets })),
       expenses: entries.flatMap(([, m]) => m.expenses).filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.date) && e.amount > 0),
       cats: this.deviceCats(),
+      bills: this.deviceBills(),
     };
   }
 
@@ -187,6 +209,8 @@ export class BudgetStore {
     const from = this.currentKey;
     const usedFrom = Object.entries(state).some(([k, m]) => k >= from && m.expenses?.some((e) => e.cat === name));
     if (usedFrom) return `"${name}" has expenses this month. Move them to another category or delete them first.`;
+    const bill = this.bills().find((b) => b.cat === name);
+    if (bill) return `The monthly expense "${bill.name}" uses "${name}". Change or stop it first.`;
     // While sharing only this month is loaded, so assume earlier months used it and hide it.
     const usedBefore = !!this.shared() || Object.values(state).some((m) => m.expenses?.some((e) => e.cat === name));
     this.saveCustomCats(
@@ -206,6 +230,58 @@ export class BudgetStore {
       console.warn('Storage error', err);
     }
     this.deviceCats.set(cats);
+  }
+
+  // ── Monthly expenses ──────────────────────────────────────────────────────
+  /** Adds a monthly expense, or changes the one with this id. Returns an error message, or null on success. */
+  saveBill(b: Omit<Bill, 'id' | 'last'> & { id?: string }): string | null {
+    if (!this.canManage()) return 'Only the family admin can do this';
+    const name = b.name.trim().replace(/\s+/g, ' ');
+    if (!name) return 'Enter a name, e.g. Rent';
+    if (!(b.amount > 0)) return 'Enter an amount greater than 0';
+    const list = this.shared() ? this.sharedBills() : loadBills();
+    const old = list.find((x) => x.id === b.id);
+    const bill: Bill = { ...old, ...b, name, id: old?.id ?? `${Date.now()}-${crypto.randomUUID().slice(0, 8)}` };
+    this.storeBills(old ? list.map((x) => (x === old ? bill : x)) : [...list, bill]);
+    return null;
+  }
+
+  /** Not added to new months any more. Expenses already in the log stay. */
+  removeBill(id: string): void {
+    if (!this.canManage()) return;
+    this.storeBills((this.shared() ? this.sharedBills() : loadBills()).filter((b) => b.id !== id));
+  }
+
+  private storeBills(bills: Bill[]): void {
+    const shared = this.shared();
+    if (shared) return shared.saveBills(bills);
+    this.saveDeviceBills(bills);
+    this.addDeviceBills();
+  }
+
+  private saveDeviceBills(bills: Bill[]): void {
+    try {
+      localStorage.setItem(BILLS_KEY, JSON.stringify(bills));
+    } catch (err) {
+      console.warn('Storage error', err);
+    }
+    this.deviceBills.set(bills);
+  }
+
+  private addDeviceBills(): void {
+    let id = Date.now();
+    let added = false;
+    const bills = loadBills().map((b) => {
+      for (const ym of dueMonths(b, this.currentKey)) {
+        if (b.last && ym <= b.last) continue;
+        const e: Expense = { id: id++, date: billDate(b, ym), cat: b.cat, amount: b.amount, note: b.name };
+        this.updateMonth((m) => ({ ...m, expenses: [e, ...m.expenses] }), ym);
+        b = { ...b, last: ym };
+        added = true;
+      }
+      return b;
+    });
+    if (added) this.saveDeviceBills(bills);
   }
 
   // ── Month navigation ───────────────────────────────────────────────────────
@@ -245,8 +321,7 @@ export class BudgetStore {
     this.updateMonth((m) => ({ ...m, expenses: m.expenses.filter((e) => e.id !== expense.id) }));
   }
 
-  private updateMonth(fn: (m: MonthData) => MonthData): void {
-    const ym = this.viewKey();
+  private updateMonth(fn: (m: MonthData) => MonthData, ym = this.viewKey()): void {
     // Re-read storage first so we never overwrite changes made in another tab.
     const s = { ...loadState() };
     s[ym] = fn(s[ym] ?? emptyMonth());

@@ -55,6 +55,20 @@ import { CurrencyService } from '../core/currency.service';
     </details>
 
     <details class="card about-section">
+      <summary>🔁 Monthly expenses</summary>
+      <div class="about-text">
+        <ul>
+          <li>For costs that come back every month: rent, electricity, insurance, subscriptions. Add them once on the <b>Budget tab</b> under <i>Monthly expenses</i>.</li>
+          <li>At the start of each month the app puts them in the Log by itself, so <b>what is left of your budget is right from day one</b>. The date is the day you chose.</li>
+          <li><b>The amount is different this month?</b> Edit the expense in the Log. Next month uses the normal amount again.</li>
+          <li><b>The price went up for good?</b> Tap <b>Change</b> on the Budget tab. It counts from next month.</li>
+          <li><b>Not needed any more?</b> Tap <b>✕</b>. What is already in the log stays.</li>
+          <li>If you delete one in the Log, it stays away for that month only.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="card about-section">
       <summary>🧾 Log tab — adding expenses</summary>
       <div class="about-text">
         <ul>
@@ -155,7 +169,7 @@ import { CurrencyService } from '../core/currency.service';
           <li>Sharing is optional. One person, the <b>admin</b>, logs in with Google and taps <b>Create family</b>. The app makes one Google sheet in the admin's Drive.</li>
           <li>The admin enters each person's <b>Google email</b> and sends them the link by email or WhatsApp. They open it, log in and select the family sheet once.</li>
           <li><b>Laptop, tablet or new phone?</b> Open the app and log in with the same Google account. Nothing else is needed.</li>
-          <li><b>Everyone</b> can add, edit and delete all expenses. <b>Only the admin</b> can change budgets, categories, the currency and who is in the family.</li>
+          <li><b>Everyone</b> can add, edit and delete all expenses. <b>Only the admin</b> can change budgets, monthly expenses, categories, the currency and who is in the family.</li>
           <li>Changes of others appear within about 20 seconds. Without internet, yours are kept on this device and sent the next time the app is open and online.</li>
           <li><b>Make changes in the app, not in the sheet.</b> Do not rename its tabs or move its columns.</li>
           <li><b>Logging out</b> does not delete anything in the sheet. Log in again to see it.</li>

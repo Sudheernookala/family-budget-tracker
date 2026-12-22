@@ -1,3 +1,4 @@
+import { Bill } from './bills';
 import { Category, Expense, MonthData } from './models';
 
 /**
@@ -42,10 +43,12 @@ function newest(rows: Row[]): Map<string, Row> {
   return out;
 }
 
-export function readData(rows: Row[]): { expenses: Expense[]; names: Record<string, string> } {
+/** ids: everything that was ever in the sheet, deleted expenses included. */
+export function readData(rows: Row[]): { expenses: Expense[]; names: Record<string, string>; ids: Set<string> } {
   const expenses: Expense[] = [];
   const names: Record<string, string> = {};
-  for (const [docId, r] of newest(rows)) {
+  const all = newest(rows);
+  for (const [docId, r] of all) {
     const [, date, cat, amount, note, expr, by, byName, action] = r;
     if (action === 'name') names[String(by)] = String(byName);
     // Rows changed by hand in the sheet may be broken: skip those.
@@ -62,18 +65,19 @@ export function readData(rows: Row[]): { expenses: Expense[]; names: Record<stri
       byName: String(byName ?? ''),
     });
   }
-  return { expenses, names };
+  return { expenses, names, ids: new Set(all.keys()) };
 }
 
 export interface FamilySettings {
   currency?: string;
   categories: Category[];
+  bills: Bill[];
   people: { email: string; admin?: boolean }[];
   budgets: Record<string, { totalBudget: number; catBudgets: Record<string, number> }>;
 }
 
 export function readSettings(rows: Row[]): FamilySettings {
-  const out: FamilySettings = { categories: [], people: [], budgets: {} };
+  const out: FamilySettings = { categories: [], bills: [], people: [], budgets: {} };
   for (const [key, r] of newest(rows)) {
     let value;
     try {
@@ -83,6 +87,7 @@ export function readSettings(rows: Row[]): FamilySettings {
     }
     if (key === 'currency' && typeof value === 'string') out.currency = value;
     else if (key === 'categories' && Array.isArray(value)) out.categories = value;
+    else if (key === 'bills' && Array.isArray(value)) out.bills = value;
     else if (key === 'people' && Array.isArray(value)) out.people = value;
     else if (/^budget:\d{4}-\d{2}$/.test(key) && value) out.budgets[key.slice(7)] = value;
   }
