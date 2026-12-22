@@ -152,14 +152,13 @@ import { CurrencyService } from '../core/currency.service';
       <summary>👨‍👩‍👧 Share with your family</summary>
       <div class="about-text">
         <ul>
-          <li>Sharing is optional. One person, the <b>admin</b>, sets it up once with <b>Create a new family</b> on the login screen, using their own free Google Firebase project. The steps are shown there.</li>
-          <li>The admin sends each person an <b>invite link</b>. It works for one person, once, for 7 days.</li>
-          <li>Everyone installs the app on their own phone and signs in with their own Google account, or with an email and password.</li>
+          <li>Sharing is optional. One person, the <b>admin</b>, logs in with Google and taps <b>Create family</b>. The app makes one Google sheet in the admin's Drive.</li>
+          <li>The admin invites each person by their <b>Google email</b>. They open the invite link, log in and select the family sheet once.</li>
+          <li><b>Laptop, tablet or new phone?</b> Open the app and log in with the same Google account. Nothing else is needed.</li>
           <li><b>Everyone</b> can add, edit and delete all expenses. <b>Only the admin</b> can change budgets, categories, the currency and who is in the family.</li>
-          <li>Changes appear on the other phones by themselves. Without internet, they are sent when you are online again.</li>
-          <li>If two people edit the same expense, the last change wins.</li>
-          <li><b>Logging out</b> does not delete anything. Log in again and all your data comes back.</li>
-          <li><b>Laptop, tablet or new phone?</b> Every family has its own link to the app. Find it on the Family tab (Admin tab for the admin), open it on the other device and log in with the same account. Save it as a bookmark or on the Home Screen.</li>
+          <li>Changes of others appear within about 20 seconds. Without internet, yours are kept on this device and sent the next time the app is open and online.</li>
+          <li><b>Make changes in the app, not in the sheet.</b> Do not rename its tabs or move its columns.</li>
+          <li><b>Logging out</b> does not delete anything in the sheet. Log in again to see it.</li>
         </ul>
       </div>
     </details>
@@ -168,7 +167,7 @@ import { CurrencyService } from '../core/currency.service';
       <summary>🔒 Your data — please read</summary>
       <div class="about-text">
         <ul>
-          <li><b>If you use a family:</b> the shared data is kept in the family admin's Firebase project at Google. The admin can see all of it there. A copy stays on your phone so the app works without internet.</li>
+          <li><b>If you use a family:</b> the shared data is kept in a Google sheet in the admin's Drive. Everyone in the family can open it. A copy stays on this device until you log out.</li>
           <li><b>If you don't:</b> everything is saved <b>only on this device, in this browser</b>. Nothing is sent to a server. The next two points apply to you.</li>
           <li>Data is <b>not shared</b> between your phone and your computer, or between two browsers on the same phone.</li>
           <li><b>Clearing your browser data, or uninstalling the browser, deletes all your budgets and expenses.</b> Export a PDF regularly if your history matters to you.</li>

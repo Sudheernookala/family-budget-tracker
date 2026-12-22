@@ -6,7 +6,7 @@ A simple monthly budget app built for your phone. Set a budget, log what you spe
 
 - Works in any mobile or desktop browser. An account is needed only if you share with your family.
 - Can be installed on your home screen and works offline.
-- Your data stays on your device, or in your own Firebase database if you share it.
+- Your data stays on your device, or in a Google sheet in your family's own Google Drive if you share it.
 
 ---
 
@@ -70,12 +70,10 @@ On the Log tab, tap **⬇ PDF** to download the month, or **📋 Copy** to copy 
 ---
 
 ### 8. Share with your family (optional)
-1. **Admin, once:** on the login screen, tap **Create a new family** and follow the steps. You create a free Google Firebase project, paste in the security rules, and connect the app to it.
-2. **Admin:** on the **Admin** tab, tap **Create invite link** and send it privately. Each link works for one person, once, for 7 days.
-3. **Family member:** open the link, log in with Google or with an email and password, enter your name and tap **Join**.
-   On an iPhone, first add the app to the Home Screen, open it from there, tap **Continue with Google** and paste the link when asked.
-
-4. **Your other devices:** every family has its own link to the app. On the **Admin** or **Family** tab, tap **Send family link**, open it on the other device and log in. Save it as a bookmark or on the Home Screen.
+1. **Admin, once:** tap **Continue with Google**, then **Create family**. The app makes one Google sheet in your Drive. There is nothing else to set up.
+2. **Admin:** on the **Admin** tab, enter the person's Google email and tap **Invite**. Google emails them the link.
+3. **Family member:** open the link, log in with that Google account, and select the family sheet once.
+4. **Your other devices:** open the app and log in with the same Google account.
 
 | | Admin | Member |
 |---|---|---|
@@ -99,6 +97,8 @@ The first two points apply when you don't share with a family.
 ---
 
 ## For developers
+
+Google login needs one free Google project for the whole app. The steps are in [`GOOGLE-SETUP.md`](GOOGLE-SETUP.md).
 
 The app is built with **Angular** and lives in [`angular-app/`](angular-app/). See [`angular-app/README.md`](angular-app/README.md) for how to run, test and build it.
 

@@ -25,7 +25,7 @@ type Tab = 'budget' | 'summary' | 'log' | 'family' | 'about';
     <header class="header">
       <div class="header-top">
         <h1>📊 Family Budget</h1>
-        @if (family.status() === 'ready' && family.ownerUid()) { <span class="role-pill" [class.admin]="family.isOwner()">{{ family.isOwner() ? 'Admin' : 'Member' }}</span> }
+        @if (family.status() === 'ready') { <span class="role-pill" [class.admin]="family.isOwner()">{{ family.isOwner() ? 'Admin' : 'Member' }}</span> }
         @if (store.readOnly()) { <span class="past-pill">PAST</span> }
       </div>
       <div class="month-nav">
@@ -36,6 +36,16 @@ type Tab = 'budget' | 'summary' | 'log' | 'family' | 'about';
     </header>
 
     <main class="pages">
+      @if (family.status() === 'ready') {
+        @if (family.loginEnded()) {
+          <div class="info-banner">Google wants you to log in again.
+            @if (family.waiting()) { <b>{{ family.waiting() }} not sent yet.</b> }
+            <button class="family-link" (click)="family.login()">Log in</button>
+          </div>
+        } @else if (family.offline()) {
+          <div class="info-banner">No internet. @if (family.waiting()) { {{ family.waiting() }} change(s) will be sent later. }</div>
+        }
+      }
       @switch (tab()) {
         @case ('budget') { <app-budget-page class="page" /> }
         @case ('log') { <app-log-page class="page" /> }

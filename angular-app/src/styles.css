@@ -613,3 +613,5 @@ app-setup-guide { display: block; scroll-margin-top: 130px; }
 .role-pill { font-size: 0.68rem; font-weight: 700; padding: 3px 9px; border-radius: 20px; background: var(--light); color: var(--gray); }
 .role-pill.admin { background: #dbeafe; color: var(--blue2); }
 .person-side { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.login-small { font-size: 0.75rem; color: var(--gray); margin-top: 14px; line-height: 1.5; }
+.sheet-link { text-align: center; text-decoration: none; }

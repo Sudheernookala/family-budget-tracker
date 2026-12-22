@@ -7,7 +7,6 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "test:rules": "npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-rules \"node --test rules-tests/rules.test.mjs\"",
     "publish:root": "node scripts/publish-root.mjs"
   },
   "private": true,
@@ -19,7 +18,6 @@
     "@angular/forms": "^21.2.0",
     "@angular/platform-browser": "^21.2.0",
     "@angular/service-worker": "^21.2.0",
-    "firebase": "^13.5.1",
     "jspdf": "^4.2.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
@@ -28,7 +26,6 @@
     "@angular/build": "^21.2.24",
     "@angular/cli": "^21.2.24",
     "@angular/compiler-cli": "^21.2.0",
-    "@firebase/rules-unit-testing": "^5.0.2",
     "jsdom": "^28.0.0",
     "prettier": "^3.8.1",
     "typescript": "~5.9.2",

@@ -29,9 +29,9 @@ npx ng build --base-href /family-budget-tracker/
 ```
 
 ## Family sharing
-- `src/app/core/family.service.ts` connects to the family's own Firebase project and feeds the shared data to `BudgetStore`.
-- `firestore.rules` decides who can read and change what. The app shows this file to the owner for pasting into Firebase.
-  After changing it, run `npm run test:rules` (needs Java 11 or newer). **Families that are already set up must paste the new rules again.**
+- `src/app/core/google.ts` does the Google login and requests. `google-config.ts` holds the app's public Google ID (see [`GOOGLE-SETUP.md`](../GOOGLE-SETUP.md)).
+- `src/app/core/sheet-data.ts` describes how the family sheet is organised.
+- `src/app/core/family.service.ts` finds the family's sheet, keeps it in step with this device and feeds `BudgetStore`.
 
 ## Deploy
 After any code change, run this and commit the changed files in the repo root:

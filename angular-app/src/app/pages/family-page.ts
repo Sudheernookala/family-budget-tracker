@@ -1,10 +1,12 @@
 import { Component, inject, output, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { FamilyService, Member, friendlyError } from '../core/family.service';
 import { ToastService } from '../core/toast.service';
 
 /** Admin: everything needed to run the family. Member: who is in the family. */
 @Component({
   selector: 'app-family-page',
+  imports: [FormsModule],
   template: `
     @if (family.notice()) { <div class="readonly-banner" role="alert">⚠️ {{ family.notice() }}</div> }
 
@@ -20,13 +22,13 @@ import { ToastService } from '../core/toast.service';
       <div class="card">
         <div class="card-header">👨‍👩‍👧 {{ family.isOwner() ? 'Manage family members' : 'Who is in the family' }}</div>
         <div class="card-body">
-          @for (m of family.members(); track m.uid) {
+          @for (m of family.members(); track m.email) {
             <div class="person-row">
-              <span>{{ m.name }}{{ m.uid === family.uid() ? ' (you)' : '' }}</span>
+              <span>{{ m.name }}{{ m.email === family.email() ? ' (you)' : '' }}</span>
               <span class="person-side">
-                <span class="role-pill" [class.admin]="m.uid === family.ownerUid()">{{ m.uid === family.ownerUid() ? 'Admin' : 'Member' }}</span>
-                @if (family.isOwner() && m.uid !== family.uid()) {
-                  <button class="btn-icon-sm" (click)="remove(m)" [attr.aria-label]="'Remove ' + m.name">Remove</button>
+                <span class="role-pill" [class.admin]="m.admin">{{ m.admin ? 'Admin' : m.joined ? 'Member' : 'Invited' }}</span>
+                @if (family.isOwner() && !m.admin) {
+                  <button class="btn-icon-sm" (click)="remove(m)" [disabled]="busy()" [attr.aria-label]="'Remove ' + m.name">Remove</button>
                 }
               </span>
             </div>
@@ -37,14 +39,16 @@ import { ToastService } from '../core/toast.service';
       @if (family.isOwner()) {
         <div class="card">
           <div class="card-header">✉️ Invite someone</div>
-          <div class="card-body">
-            <p class="family-text">Each link works for <b>one person, once</b>, for 7 days. Send it privately: whoever opens it first can join and see your expenses.</p>
-            <button class="btn btn-green" (click)="invite()" [disabled]="busy()">Create invite link</button>
-            @if (link()) {
-              <input class="form-input family-btn" readonly aria-label="New invite link" [value]="link()" />
-              <button class="btn btn-outline family-btn" (click)="share(link(), 'Join our family budget:')">📤 Send link</button>
-            }
-          </div>
+          <form class="card-body" (ngSubmit)="invite()">
+            <p class="family-text">Google emails them the invite. Only the account you enter here gets access.</p>
+            <div class="form-row">
+              <label class="form-label" for="inviteEmail">Their Google email</label>
+              <input class="form-input" id="inviteEmail" name="email" type="email" autocomplete="off" [(ngModel)]="inviteEmail" />
+            </div>
+            <button class="btn btn-green" [disabled]="busy()">Invite</button>
+            <button type="button" class="btn btn-outline family-btn" (click)="share()">📤 Send the link myself</button>
+            <p class="login-small">The link alone lets nobody in. Invite their email first.</p>
+          </form>
         </div>
 
         <div class="card">
@@ -57,19 +61,18 @@ import { ToastService } from '../core/toast.service';
       }
 
       <div class="card">
-        <div class="card-header">🔗 Your family's link to the app</div>
+        <div class="card-header">📄 The family sheet</div>
         <div class="card-body">
-          <p class="family-text">Everyone who is already in the family opens the app with this link, on any phone, laptop or tablet, and only has to log in. <b>Save it as a bookmark or on the Home Screen.</b> It does not let new people in.</p>
-          <button class="btn btn-outline" (click)="share(family.familyLink(), 'Our family budget. Open this link and log in:')">📤 Send family link</button>
-          <button class="btn btn-outline family-btn" (click)="copy(family.familyLink(), 'Link copied ✓')">📋 Copy family link</button>
+          <p class="family-text">All expenses are in one Google sheet in the admin's Drive. You can look at them there. <b>Make changes in the app</b>, not in the sheet.</p>
+          <a class="btn btn-outline sheet-link" [href]="family.sheetLink()" target="_blank" rel="noopener">Open in Google Sheets</a>
         </div>
       </div>
 
       <div class="card">
         <div class="card-header">👤 Your account</div>
         <div class="card-body">
-          <p class="family-text">Logged in as <b>{{ family.email() }}</b>. You stay logged in when you close the app.</p>
-          <button class="btn btn-danger-soft" (click)="logOut()" [disabled]="busy()">Log out</button>
+          <p class="family-text">Logged in as <b>{{ family.email() }}</b>. On another phone or computer, open the app and log in with the same account.</p>
+          <button class="btn btn-danger-soft" (click)="logOut()">Log out</button>
         </div>
       </div>
     }
@@ -80,39 +83,42 @@ export class FamilyPage {
   private readonly toast = inject(ToastService);
   readonly openBudget = output<void>();
 
-  protected readonly link = signal('');
+  protected readonly inviteEmail = signal('');
   protected readonly busy = signal(false);
 
   protected invite(): Promise<void> {
-    return this.run(async () => this.link.set(await this.family.createInvite()));
+    return this.run(async () => {
+      await this.family.invitePerson(this.inviteEmail());
+      this.inviteEmail.set('');
+      this.toast.show('Invite sent ✓');
+    });
   }
 
-  protected async share(url: string, text: string): Promise<void> {
-    if (!navigator.share) return this.copy(url, 'Link copied ✓');
+  protected async share(): Promise<void> {
+    const url = this.family.inviteLink();
     try {
-      await navigator.share({ title: 'Family Budget', text, url });
-    } catch {
-      // The person closed the share menu.
+      if (navigator.share) await navigator.share({ title: 'Family Budget', text: 'Our family budget. Log in with the Google account I invited:', url });
+      else {
+        await navigator.clipboard.writeText(url);
+        this.toast.show('Link copied ✓');
+      }
+    } catch (err) {
+      // AbortError: the person closed the share menu.
+      if ((err as Error).name !== 'AbortError') this.toast.show('Copy failed', 'err');
     }
   }
 
   protected remove(m: Member): Promise<void> | void {
     if (!confirm(`Remove ${m.name}? They lose access. Their expenses stay.`)) return;
-    return this.run(() => this.family.removeMember(m.uid));
+    return this.run(() => this.family.removeMember(m.email));
   }
 
-  protected logOut(): Promise<void> | void {
-    if (!confirm('Log out? Your data stays safe in the family database. Log in again to see it.')) return;
-    return this.run(() => this.family.signOut());
-  }
-
-  protected async copy(text: string, done: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(text);
-      this.toast.show(done);
-    } catch {
-      this.toast.show('Copy failed', 'err');
-    }
+  protected logOut(): void {
+    const n = this.family.waiting();
+    const text = n
+      ? `${n} change${n > 1 ? 's are' : ' is'} not in the family sheet yet and will be LOST if you log out now. Log out anyway?`
+      : 'Log out? Your data stays safe in the family sheet. Log in again to see it.';
+    if (confirm(text)) this.family.logOut();
   }
 
   private async run(job: () => Promise<void>): Promise<void> {

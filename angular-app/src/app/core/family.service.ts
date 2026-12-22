@@ -1,125 +1,143 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
-import type { FirebaseApp } from 'firebase/app';
-import type { Auth } from 'firebase/auth';
-import type { Firestore } from 'firebase/firestore';
 import { BudgetStore, SharedBackend } from './budget.store';
 import { CurrencyService } from './currency.service';
-import { FirebaseConfig, Invite, makeInviteLink, newInviteCode, parseConfig, parseInvite } from './invite';
-import { Category, Expense, MonthData } from './models';
+import { GoogleError, GoogleService, appAddress } from './google';
+import { Expense } from './models';
+import { Cell, Row, expenseRow, nameRow, newId, newSheet, readData, readSettings, settingRow, toMonths } from './sheet-data';
 import { ToastService } from './toast.service';
 
-const CONNECTION_KEY = 'fbt1-family';
-const NOTICE_KEY = 'fbt1-notice';
 const ALONE_KEY = 'fbt1-alone';
-const INVITE_DAYS = 7;
+const SESSION_KEY = 'fbt1-gs-session';
+const CACHE_KEY = 'fbt1-gs-cache';
+const PENDING_KEY = 'fbt1-gs-pending';
+const INVITE_KEY = 'fbt1-gs-invite';
+/** Google allows each person 60 reads a minute, and the whole app 300. */
+const CHECK_EVERY_MS = 20_000;
+const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
+const DRIVE = 'https://www.googleapis.com/drive/v3/files';
+/** Marks a sheet as made by this app, so it can be found on every device. */
+const MARK = { familyBudget: '1' };
 
-interface Connection {
-  config: FirebaseConfig;
-  /** Unused invite code, until this person has joined. */
-  code?: string;
-  /** True once this device has opened the family. From then on, device-only data is never shown in its place. */
-  member?: boolean;
-  /** The family exists, but nobody is signed in here: after signing out, or on a new device. */
-  known?: boolean;
-}
-
-export interface Member {
-  uid: string;
+interface Session {
+  email: string;
   name: string;
+  fileId?: string;
+  admin?: boolean;
+}
+/** Rows as they are in the sheet, without the header rows. Kept so the app opens at once and without internet. */
+interface Cache {
+  data: Row[];
+  settings: Row[];
+}
+interface SheetFile {
+  id: string;
+  name: string;
+  ownedByMe?: boolean;
+  trashed?: boolean;
+  owners?: { displayName?: string; emailAddress?: string }[];
+  appProperties?: Record<string, string>;
+}
+export interface Member {
+  email: string;
+  name: string;
+  admin: boolean;
+  joined: boolean;
 }
 
 /**
- * off: not sharing · connecting: starting up · signedOut: needs to sign in ·
- * noFamily: signed in, but has not created or joined the family · ready: sharing · failed: could not start
+ * signedOut: needs to log in · connecting: looking for the family · noFamily: logged in, no sheet found ·
+ * choose: more than one family · ready: sharing · failed: Google could not be reached
  */
-export type FamilyStatus = 'off' | 'connecting' | 'signedOut' | 'noFamily' | 'ready' | 'failed';
+export type FamilyStatus = 'signedOut' | 'connecting' | 'noFamily' | 'choose' | 'ready' | 'failed';
 
-function loadConnection(): Connection | null {
+function load<T>(key: string, fallback: T): T {
   try {
-    return JSON.parse(localStorage.getItem(CONNECTION_KEY) || 'null');
+    return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback;
   } catch {
-    return null;
+    return fallback;
   }
 }
 
-type Fb = typeof import('./firebase');
+const NOTHING: Cache = { data: [], settings: [] };
 
-/** Connects the app to the family's own Firebase project and keeps the shared data in step. */
+/** Logs in with Google, finds the family's sheet and keeps it in step with this device. */
 @Injectable({ providedIn: 'root' })
 export class FamilyService {
   private readonly store = inject(BudgetStore);
   private readonly cur = inject(CurrencyService);
   private readonly toast = inject(ToastService);
+  private readonly google = inject(GoogleService);
 
-  readonly connection = signal<Connection | null>(loadConnection());
-  readonly status = signal<FamilyStatus>('off');
-  /** Connecting for more than 10 seconds: time to tell the user what to check. */
-  readonly slow = signal(false);
-  readonly email = signal('');
-  /** Name from the Google account, to fill in the name box. */
-  readonly accountName = signal('');
-  readonly uid = signal('');
-  readonly ownerUid = signal('');
-  readonly members = signal<Member[]>([]);
+  readonly configured = this.google.configured;
+  readonly session = signal<Session | null>(load<Session | null>(SESSION_KEY, null));
+  readonly status = signal<FamilyStatus>('signedOut');
   readonly notice = signal('');
-  readonly isOwner = computed(() => !!this.uid() && this.uid() === this.ownerUid());
-  /** This family's own address for the app. It names the database but lets nobody in: logging in is still needed. */
-  readonly familyLink = computed(() => {
-    const c = this.connection();
-    return c ? makeInviteLink(appAddress(), { config: c.config }) : '';
-  });
-  readonly invited = computed(() => !!this.connection()?.code);
-  /** The person chose to use the app on this device only. */
+  readonly families = signal<{ id: string; name: string; owner: string }[]>([]);
+  readonly invite = signal(localStorage.getItem(INVITE_KEY) ?? '');
+  readonly email = computed(() => this.session()?.email ?? '');
+  readonly isOwner = computed(() => this.status() === 'ready' && !!this.session()?.admin);
   readonly alone = signal(localStorage.getItem(ALONE_KEY) === '1');
-  /** Show the login page instead of the app. Nothing can be saved in the wrong place meanwhile. */
-  readonly needsLogin = computed(() => this.status() !== 'ready' && (!!this.connection() || !this.alone()));
+  readonly needsLogin = computed(() => this.status() !== 'ready' && !this.alone());
   /** True right after creating the family, to open the admin page first. */
   readonly justCreated = signal(false);
+  /** Google wants the person to log in again. The app keeps working meanwhile. */
+  readonly loginEnded = signal(false);
+  readonly offline = signal(false);
 
-  private fb!: Fb;
-  private app!: FirebaseApp;
-  private auth!: Auth;
-  private db!: Firestore;
-  private stops: (() => void)[] = [];
-  private stopMe?: () => void;
-  private leaving = false;
-  private readonly months = signal<Record<string, Omit<MonthData, 'expenses'>>>({});
-  private readonly monthExpenses = signal<{ ym: string; list: Expense[] }>({ ym: '', list: [] });
+  private readonly cache = signal<Cache>(load(CACHE_KEY, NOTHING));
+  /** Changes not yet in the sheet. */
+  private readonly pending = signal<Cache>(load(PENDING_KEY, NOTHING));
+  /** Changes in the sheet, but not read back yet. */
+  private readonly sent = signal<Cache>(NOTHING);
+  readonly waiting = computed(() => this.pending().data.length + this.pending().settings.length);
+
+  private readonly data = computed(() => readData([...this.cache().data, ...this.sent().data, ...this.pending().data]));
+  private readonly settings = computed(() => readSettings([...this.cache().settings, ...this.sent().settings, ...this.pending().settings]));
+
+  readonly members = computed<Member[]>(() => {
+    const names = this.data().names;
+    return this.settings()
+      .people.map((p) => ({ email: p.email, name: names[p.email] ?? p.email, admin: !!p.admin, joined: !!p.admin || p.email in names }))
+      .sort((a, b) => Number(b.admin) - Number(a.admin) || a.name.localeCompare(b.name));
+  });
+  readonly inviteLink = computed(() => `${appAddress()}#family=${this.session()?.fileId ?? ''}`);
+  readonly sheetLink = computed(() => `https://docs.google.com/spreadsheets/d/${this.session()?.fileId ?? ''}/edit`);
+
+  private syncing = false;
+  private syncAgain = false;
+  private readAll = true;
 
   constructor() {
-    this.notice.set(sessionStorage.getItem(NOTICE_KEY) ?? '');
-    sessionStorage.removeItem(NOTICE_KEY);
-    this.readInviteFromAddress();
-    window.addEventListener('hashchange', () => this.readInviteFromAddress());
-    if (this.connection() && this.status() === 'off') void this.start();
-    this.showFamilyLink();
-
-    // Hand the shared data to the store in the shape it already uses.
     effect(() => {
-      const state: Record<string, MonthData> = {};
-      for (const [ym, m] of Object.entries(this.months())) state[ym] = { ...m, expenses: [] };
-      const { ym, list } = this.monthExpenses();
-      if (ym) state[ym] = { ...(state[ym] ?? { totalBudget: 0, catBudgets: {}, budgetSet: false }), expenses: list };
-      this.store.sharedState.set(state);
+      if (this.status() !== 'ready') return;
+      const s = this.settings();
+      this.store.sharedState.set(toMonths(this.data().expenses, s.budgets));
+      this.store.sharedCats.set(s.categories);
+      this.cur.shared.set(s.currency ?? null);
     });
-    effect((onCleanup) => {
-      this.slow.set(false);
-      if (this.status() !== 'connecting') return;
-      const timer = setTimeout(() => this.slow.set(true), 10000);
-      onCleanup(() => clearTimeout(timer));
+    this.readInviteLink();
+    this.notice.set(this.google.finishLogin());
+    if (this.session()?.fileId) this.enter();
+    void this.connect();
+
+    const check = () => document.visibilityState === 'visible' && this.status() === 'ready' && void this.sync();
+    setInterval(check, CHECK_EVERY_MS);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('online', check);
+    window.addEventListener('hashchange', () => {
+      this.readInviteLink();
+      void this.connect();
     });
-    // Only listen to the month on screen. That keeps a family inside Firebase's free daily limit.
-    effect((onCleanup) => {
-      const ym = this.store.viewKey();
-      if (this.status() === 'ready') onCleanup(this.listenToMonth(ym));
+    // Another tab of the app changed something.
+    window.addEventListener('storage', (e) => {
+      if (e.key === PENDING_KEY) this.pending.set(load(PENDING_KEY, NOTHING));
+      if (e.key === SESSION_KEY) location.reload();
     });
   }
 
-  // ── Connecting ─────────────────────────────────────────────────────────────
-  /** Owner: use this Firebase project. */
-  connect(config: FirebaseConfig): Promise<void> {
-    this.saveConnection({ config });
-    return this.start();
+  // ── Logging in ────────────────────────────────────────────────────────────
+  login(): void {
+    this.google.login({ email: this.session()?.email });
   }
 
   useAlone(on: boolean): void {
@@ -128,330 +146,362 @@ export class FamilyService {
     this.alone.set(on);
   }
 
-  /** Accepts an invite link, a family link or a pasted firebaseConfig. Returns an error message, or null if it worked. */
-  useLink(text: string): string | null {
-    const config = parseConfig(text);
-    const invite = parseInvite(text) ?? (config ? { config } : null);
-    if (!invite) return 'This link is not complete. Copy the whole link again.';
-    return this.acceptInvite(invite);
+  logOut(notice = ''): void {
+    for (const key of [SESSION_KEY, CACHE_KEY, PENDING_KEY, INVITE_KEY]) localStorage.removeItem(key);
+    this.google.clearToken();
+    this.session.set(null);
+    this.cache.set(NOTHING);
+    this.pending.set(NOTHING);
+    this.sent.set(NOTHING);
+    this.invite.set('');
+    this.loginEnded.set(false);
+    this.store.shared.set(null);
+    this.cur.shared.set(null);
+    this.status.set('signedOut');
+    this.notice.set(notice);
   }
 
-  private acceptInvite({ config, code }: Invite): string | null {
-    const now = this.connection();
-    if (now?.member) {
-      if (!code && now.config.projectId === config.projectId) return null; // already open here
-      return 'This device is already in another family. Log out and choose "Use a different family" first.';
+  /** Finds out who this is and opens their family. */
+  async connect(): Promise<void> {
+    const session = this.session();
+    if (!this.google.hasToken()) {
+      if (!session) return;
+      if (session.fileId) this.loginEnded.set(true);
+      return this.google.loginSilently(session.email);
     }
-    this.saveConnection(code ? { config, code } : { config, known: true });
-    // Firebase can be started only once per page, so switching projects needs a fresh page.
-    if (now && this.status() !== 'off') location.reload();
-    else void this.start();
-    return null;
-  }
-
-  private readInviteFromAddress(): void {
-    if (!location.hash.startsWith('#join=')) return;
-    const text = location.hash;
-    history.replaceState(null, '', location.pathname + location.search);
-    const err = this.useLink(text);
-    if (err) this.notice.set(err);
-  }
-
-  private saveConnection(c: Connection | null): void {
-    if (c) localStorage.setItem(CONNECTION_KEY, JSON.stringify(c));
-    else localStorage.removeItem(CONNECTION_KEY);
-    this.connection.set(c);
-  }
-
-  private async start(): Promise<void> {
-    const config = this.connection()!.config;
-    this.status.set('connecting');
+    if (!session?.fileId) this.status.set('connecting');
     try {
-      const fb = (this.fb = await import('./firebase'));
-      this.app = fb.initializeApp(config);
-      this.auth = fb.initializeAuth(this.app, {
-        persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence],
-        popupRedirectResolver: fb.browserPopupRedirectResolver,
-      });
-      this.db = fb.initializeFirestore(this.app, {
-        localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }),
-      });
-      // "demo-" projects exist only in Firebase's local test tools.
-      if (config.projectId.startsWith('demo-') && location.hostname === 'localhost') {
-        fb.connectAuthEmulator(this.auth, 'http://localhost:9099', { disableWarnings: true });
-        fb.connectFirestoreEmulator(this.db, 'localhost', 8080);
+      const me = await this.google.request<{ email: string; name?: string; given_name?: string }>('https://www.googleapis.com/oauth2/v3/userinfo');
+      const email = me.email.toLowerCase();
+      if (session?.fileId && session.email !== email) {
+        if (this.waiting()) {
+          this.google.clearToken();
+          this.loginEnded.set(true);
+          this.notice.set(`Please log in as ${session.email}. That account has changes that are not sent yet.`);
+          return;
+        }
+        this.logOutKeepingLogin();
       }
-      fb.onAuthStateChanged(this.auth, (user) => {
-        if (this.leaving) return;
-        this.stopListening();
-        this.stopMe?.();
-        this.uid.set(user?.uid ?? '');
-        this.email.set(user?.email ?? '');
-        this.accountName.set((user?.displayName ?? '').slice(0, 30));
-        if (user) this.watchMembership(user.uid);
-        else this.status.set('signedOut');
-      });
+      if (this.session()?.email !== email) this.saveSession({ email, name: me.given_name || me.name || email });
+      this.loginEnded.set(false);
+      const fileId = this.session()!.fileId;
+      if (fileId) {
+        if (this.invite() && this.invite() !== fileId) this.notice.set('You are already in a family. To join another one, log out first and open the invite again.');
+        this.clearInvite();
+        await this.checkFile(fileId);
+        return this.sync();
+      }
+      await this.findFamily();
     } catch (err) {
-      console.error(err);
-      this.status.set('failed');
+      this.failed(err);
     }
   }
 
-  private watchMembership(uid: string): void {
-    const { fb, db } = this;
-    this.status.set('connecting');
-    this.stopMe = fb.onSnapshot(
-      fb.doc(db, 'members', uid),
-      { includeMetadataChanges: true },
-      (snap) => {
-        if (snap.exists()) {
-          // While joining, wait until the server has accepted it.
-          if (!snap.metadata.hasPendingWrites && this.status() !== 'ready') this.openFamily();
-        } else if (!snap.metadata.fromCache) {
-          if (this.connection()?.member) void this.forget('The family admin has removed your access.');
-          else this.status.set('noFamily');
-        }
-      },
-      (err) => {
-        console.error(err);
-        this.notice.set(friendlyError(err));
-        this.status.set('failed');
-      },
-    );
+  private async findFamily(): Promise<void> {
+    const invite = this.invite();
+    if (invite) {
+      // Works at once if this person already opened the sheet with the app on another device.
+      const file = await this.getFile(invite);
+      if (file) return this.open(file);
+      return this.status.set('noFamily');
+    }
+    const q = Object.entries(MARK).map(([key, value]) => `appProperties has { key='${key}' and value='${value}' }`);
+    const params = new URLSearchParams({ q: `${q[0]} and trashed = false`, fields: 'files(id,name,ownedByMe,owners(displayName,emailAddress))', pageSize: '50' });
+    const { files } = await this.google.request<{ files: SheetFile[] }>(`${DRIVE}?${params}`);
+    if (files.length === 1) return this.open(files[0]);
+    this.families.set(files.map((f) => ({ id: f.id, name: f.name, owner: f.ownedByMe ? 'you' : (f.owners?.[0]?.displayName ?? '') })));
+    this.status.set(files.length ? 'choose' : 'noFamily');
   }
 
-  private openFamily(): void {
-    const { fb, db } = this;
-    this.saveConnection({ config: this.connection()!.config, member: true });
-    const onError = (err: Error) => {
-      console.error(err);
-      if (!this.leaving) this.toast.show(friendlyError(err), 'err');
-    };
-    this.stops = [
-      fb.onSnapshot(fb.doc(db, 'family', 'main'), (s) => {
-        const d = s.data();
-        if (!d) return;
-        this.ownerUid.set(d['ownerUid']);
-        this.cur.shared.set(d['currency']);
-        this.store.sharedCats.set(d['cats']);
-      }, onError),
-      fb.onSnapshot(fb.collection(db, 'members'), (s) => {
-        this.members.set(s.docs.map((d) => ({ uid: d.id, name: d.data()['name'] })).sort((a, b) => a.name.localeCompare(b.name)));
-      }, onError),
-      fb.onSnapshot(fb.collection(db, 'months'), (s) => {
-        this.months.set(Object.fromEntries(s.docs.map((d) => [
-          d.id, { totalBudget: d.data()['totalBudget'], catBudgets: d.data()['catBudgets'], budgetSet: true },
-        ])));
-      }, onError),
-    ];
+  async choose(fileId: string): Promise<void> {
+    const file = await this.getFile(fileId);
+    if (!file) throw new Error('This family is no longer available to you.');
+    await this.open(file);
+  }
+
+  /** The sheet, or null if this person may not see it (any more). */
+  private async getFile(id: string): Promise<SheetFile | null> {
+    try {
+      const file = await this.google.request<SheetFile>(`${DRIVE}/${encodeURIComponent(id)}?fields=id,name,ownedByMe,trashed,appProperties`);
+      return file;
+    } catch (err) {
+      if (err instanceof GoogleError && err.status === 404) return null;
+      throw err;
+    }
+  }
+
+  private async open(file: SheetFile): Promise<void> {
+    this.saveSession({ ...this.session()!, fileId: file.id, admin: !!file.ownedByMe });
+    this.clearInvite();
+    this.readAll = true;
+    await this.readSheet();
+    // On another device this person may have chosen a different name than the one Google knows.
+    const known = this.data().names[this.email()];
+    if (known) this.saveSession({ ...this.session()!, name: known });
+    else this.queue({ data: [nameRow(this.email(), this.session()!.name)] });
+    this.enter();
+    if (file.ownedByMe) await this.refreshPeople();
+    void this.sync();
+  }
+
+  private enter(): void {
     this.store.shared.set(this.backend());
     this.status.set('ready');
     void navigator.storage?.persist?.(); // ask the browser not to clear the login by itself
-    this.showFamilyLink();
   }
 
-  /**
-   * Keep the family link in the address bar, so a bookmark or Home Screen icon always opens this family,
-   * even if the browser has cleared the app's data.
-   */
-  private showFamilyLink(): void {
-    const c = this.connection();
-    if (!c || c.code) return; // an invite must not end up in a bookmark
-    history.replaceState(null, '', new URL(this.familyLink()).hash);
-    // iPhone and iPad save the address as it is now only when the page has no manifest.
-    if ('standalone' in navigator) document.querySelector('link[rel="manifest"]')?.remove();
-  }
-
-  private listenToMonth(ym: string): () => void {
-    const { fb, db } = this;
-    this.store.loading.set(true);
-    this.monthExpenses.set({ ym, list: [] });
-    const q = fb.query(fb.collection(db, 'expenses'), fb.where('date', '>=', `${ym}-01`), fb.where('date', '<=', `${ym}-31`));
-    return fb.onSnapshot(q, { includeMetadataChanges: true }, (s) => {
-      this.monthExpenses.set({ ym, list: s.docs.map((d) => ({ ...(d.data() as Expense), docId: d.id })) });
-      // An empty answer from this device's copy may only mean "not downloaded yet".
-      this.store.loading.set(s.empty && s.metadata.fromCache);
-    }, (err) => console.error(err));
-  }
-
-  private stopListening(): void {
-    this.stops.forEach((stop) => stop());
-    this.stops = [];
-    this.store.shared.set(null);
-  }
-
-  // ── Account ────────────────────────────────────────────────────────────────
-  async signIn(email: string, password: string, isNew: boolean): Promise<void> {
-    if (isNew) await this.fb.createUserWithEmailAndPassword(this.auth, email, password);
-    else await this.fb.signInWithEmailAndPassword(this.auth, email, password);
-  }
-
-  async signInWithGoogle(): Promise<void> {
-    const google = new this.fb.GoogleAuthProvider();
-    google.setCustomParameters({ prompt: 'select_account' }); // people may have several Google accounts
-    await this.fb.signInWithPopup(this.auth, google);
-  }
-
-  /** Signed in with an account that is not in the family: go back and pick another one. */
-  switchAccount(): Promise<void> {
-    return this.fb.signOut(this.auth);
-  }
-
-  resetPassword(email: string): Promise<void> {
-    return this.fb.sendPasswordResetEmail(this.auth, email);
-  }
-
-  /**
-   * Signs out and removes the copy of the family's data from this device. It stays in the database
-   * and is downloaded again at the next sign-in.
-   */
-  async signOut(): Promise<void> {
-    const sent = await Promise.race([
-      this.fb.waitForPendingWrites(this.db).then(() => true),
-      new Promise<boolean>((r) => setTimeout(() => r(false), 4000)),
-    ]);
-    if (!sent) throw new Error('Some changes are not sent yet. Go online, wait a moment and try again.');
-    await this.forget('', { config: this.connection()!.config, known: true });
-  }
-
-  private async forget(notice: string, keep: Connection | null = null): Promise<void> {
-    this.leaving = true;
-    this.stopListening();
-    this.stopMe?.();
-    try {
-      await this.fb.signOut(this.auth);
-      await this.fb.terminate(this.db);
-      await this.fb.clearIndexedDbPersistence(this.db);
-    } catch (err) {
-      console.warn('Could not clear the saved copy', err); // e.g. the app is open in another tab
-    }
-    this.saveConnection(keep);
-    if (!keep) history.replaceState(null, '', location.pathname);
-    if (notice) sessionStorage.setItem(NOTICE_KEY, notice);
-    location.reload();
-  }
-
-  /** Forget the connection: stop setting up, or stop using the family on this device after signing out. */
-  cancel(): Promise<void> | void {
-    if (this.auth && this.db) return this.forget('');
-    this.saveConnection(null);
-    location.reload();
-  }
-
-  // ── Family ─────────────────────────────────────────────────────────────────
-  /** Creates the family with this person as owner. Optionally copies what is already on this device. */
+  // ── Creating, joining, inviting ───────────────────────────────────────────
   async createFamily(name: string, copyDeviceData: boolean): Promise<void> {
-    const { fb, db } = this;
-    const uid = this.uid();
-    const batch = fb.writeBatch(db);
-    batch.set(fb.doc(db, 'family', 'main'), {
-      ownerUid: uid,
-      currency: this.cur.code(),
-      cats: copyDeviceData ? this.store.deviceData().cats : [],
+    this.saveSession({ ...this.session()!, name });
+    const { spreadsheetId } = await this.google.request<{ spreadsheetId: string }>(`${SHEETS}?fields=spreadsheetId`, 'POST', newSheet(`Family Budget (${name})`, this.email()));
+    // Mark it, and let only the admin decide who sees it.
+    const file = await this.google.request<SheetFile>(`${DRIVE}/${spreadsheetId}?fields=id,name,ownedByMe`, 'PATCH', { appProperties: MARK, writersCanShare: false });
+    const device = copyDeviceData ? this.store.deviceData() : { months: [], expenses: [], cats: [] };
+    this.queue({
+      data: device.expenses.map((e) => expenseRow({ ...e, docId: newId(e.id), by: this.email(), byName: name }, 'save', this.email())),
+      settings: [
+        settingRow('currency', this.cur.code()),
+        settingRow('categories', device.cats),
+        settingRow('people', [{ email: this.email(), admin: true }]),
+        ...device.months.map(({ ym, ...budget }) => settingRow(`budget:${ym}`, budget)),
+      ],
     });
-    batch.set(fb.doc(db, 'members', uid), { name });
     this.justCreated.set(true);
-    await batch.commit();
-    if (copyDeviceData) await this.copyDeviceData(uid, name);
+    await this.open(file);
   }
 
-  private async copyDeviceData(uid: string, name: string): Promise<void> {
-    const { fb, db } = this;
-    const writes: [string, string, object][] = [];
-    const { months, expenses } = this.store.deviceData();
-    for (const m of months) writes.push(['months', m.ym, { totalBudget: m.totalBudget, catBudgets: m.catBudgets }]);
-    for (const e of expenses) writes.push(['expenses', `${uid}-${e.id}`, this.toDoc(e, uid, name)]);
-    for (let i = 0; i < writes.length; i += 400) {
-      const batch = fb.writeBatch(db);
-      writes.slice(i, i + 400).forEach(([col, id, data]) => batch.set(fb.doc(db, col, id), data));
-      await batch.commit();
+  /** The invited person picks the sheet in Google's window, once. Returns false if they closed the window. */
+  async joinFamily(name: string): Promise<boolean> {
+    const id = await this.google.pickSheet(this.invite());
+    if (!id) return false;
+    let file = await this.getFile(id);
+    for (let i = 0; i < 4 && !file; i++) {
+      await new Promise((r) => setTimeout(r, 1000)); // Google can need a moment to give access
+      file = await this.getFile(id);
     }
+    if (!file) throw new Error('Google has not given access to this sheet yet. Please try again.');
+    if (file.appProperties?.['familyBudget'] !== '1') throw new Error('This is not a Family Budget sheet. Ask the family admin which one to pick.');
+    this.saveSession({ ...this.session()!, name });
+    await this.open(file);
+    return true;
   }
 
-  async joinFamily(name: string): Promise<void> {
-    const { fb, db } = this;
-    const code = this.connection()!.code!;
-    const batch = fb.writeBatch(db);
-    batch.set(fb.doc(db, 'members', this.uid()), { name, invite: code });
-    batch.delete(fb.doc(db, 'invites', code));
-    await batch.commit();
-  }
-
-  /** Makes a link that lets one person join, once, within 7 days. */
-  async createInvite(): Promise<string> {
-    const { fb, db } = this;
-    const code = newInviteCode();
-    await fb.setDoc(fb.doc(db, 'invites', code), { expiresAt: fb.Timestamp.fromMillis(Date.now() + INVITE_DAYS * 86400000) });
-    return makeInviteLink(appAddress(), { config: this.connection()!.config, code });
-  }
-
-  removeMember(uid: string): Promise<void> {
-    return this.fb.deleteDoc(this.fb.doc(this.db, 'members', uid));
-  }
-
-  setCurrency(code: string): void {
-    this.send(this.fb.updateDoc(this.fb.doc(this.db, 'family', 'main'), { currency: code }));
-  }
-
-  // ── Saving ─────────────────────────────────────────────────────────────────
-  /** Offline, Firestore keeps the change and sends it later, so we never wait for the answer. */
-  private send(write: Promise<void>): void {
-    write.catch((err) => {
-      console.error(err);
-      this.toast.show(friendlyError(err), 'err');
+  async invitePerson(rawEmail: string): Promise<void> {
+    const email = rawEmail.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Enter the Google email address of the person.');
+    if (this.members().some((m) => m.email === email)) throw new Error('This person is already in the list.');
+    const params = new URLSearchParams({
+      sendNotificationEmail: 'true',
+      emailMessage: `${this.session()!.name} invites you to the family budget. Open this link in your browser and log in with this Google account: ${this.inviteLink()}`,
+      fields: 'id',
     });
+    await this.google.request(`${DRIVE}/${this.session()!.fileId}/permissions?${params}`, 'POST', { type: 'user', role: 'writer', emailAddress: email });
+    await this.refreshPeople();
   }
 
-  private toDoc(e: Omit<Expense, 'docId'>, by: string, byName: string): object {
-    return { id: e.id, date: e.date, cat: e.cat, amount: e.amount, note: (e.note ?? '').slice(0, 500), by, byName, ...(e.expr ? { expr: e.expr.slice(0, 200) } : {}) };
+  async removeMember(email: string): Promise<void> {
+    const permission = (await this.permissions()).find((p) => p.emailAddress?.toLowerCase() === email && p.role !== 'owner');
+    if (permission) await this.google.request(`${DRIVE}/${this.session()!.fileId}/permissions/${permission.id}`, 'DELETE');
+    await this.refreshPeople();
+  }
+
+  private async permissions(): Promise<{ id: string; role: string; emailAddress?: string }[]> {
+    const url = `${DRIVE}/${this.session()!.fileId}/permissions?pageSize=100&fields=permissions(id,role,emailAddress)`;
+    return (await this.google.request<{ permissions: { id: string; role: string; emailAddress?: string }[] }>(url)).permissions;
+  }
+
+  /** Google decides who has access. Members may not ask Google for that list, so the admin's app writes it in the sheet. */
+  private async refreshPeople(): Promise<void> {
+    const people = (await this.permissions())
+      .filter((p) => p.emailAddress)
+      .map((p) => ({ email: p.emailAddress!.toLowerCase(), ...(p.role === 'owner' ? { admin: true } : {}) }))
+      .sort((a, b) => a.email.localeCompare(b.email));
+    const same = JSON.stringify(people) === JSON.stringify(this.settings().people);
+    if (!same) this.save({ settings: [settingRow('people', people)] });
+  }
+
+  // ── Saving ────────────────────────────────────────────────────────────────
+  setCurrency(code: string): void {
+    this.save({ settings: [settingRow('currency', code)] });
   }
 
   private backend(): SharedBackend {
-    const { fb, db } = this;
+    const row = (e: Expense, action: 'save' | 'delete') => {
+      // The edit window may leave out who added it.
+      const old = this.data().expenses.find((x) => x.docId === e.docId);
+      return this.save({ data: [expenseRow({ ...e, by: old?.by, byName: old?.byName }, action, this.email())] });
+    };
     return {
       canEditBudget: this.isOwner,
-      saveBudget: (ym, b) => this.send(fb.setDoc(fb.doc(db, 'months', ym), { totalBudget: b.totalBudget, catBudgets: b.catBudgets })),
-      saveCats: (cats: Category[]) => this.send(fb.updateDoc(fb.doc(db, 'family', 'main'), { cats })),
-      addExpense: (e) => {
-        const me = this.members().find((m) => m.uid === this.uid())?.name ?? '';
-        this.send(fb.setDoc(fb.doc(fb.collection(db, 'expenses')), this.toDoc(e, this.uid(), me)));
-      },
-      updateExpense: (e) => this.send(fb.updateDoc(fb.doc(db, 'expenses', e.docId!), {
-        date: e.date, cat: e.cat, amount: e.amount, note: e.note.slice(0, 500), expr: e.expr?.slice(0, 200) ?? fb.deleteField(),
-      })),
-      deleteExpense: (e) => this.send(fb.deleteDoc(fb.doc(db, 'expenses', e.docId!))),
+      saveBudget: (ym, budget) => this.save({ settings: [settingRow(`budget:${ym}`, budget)] }),
+      saveCats: (cats) => this.save({ settings: [settingRow('categories', cats)] }),
+      addExpense: (e) => this.save({ data: [expenseRow({ ...e, docId: newId(e.id), by: this.email(), byName: this.session()!.name }, 'save', this.email())] }),
+      updateExpense: (e) => row(e, 'save'),
+      deleteExpense: (e) => row(e, 'delete'),
     };
+  }
+
+  private save(change: Partial<Cache>): void {
+    this.queue(change);
+    void this.sync();
+  }
+
+  /** Keeps a change on this device until it is in the sheet. */
+  private queue(change: Partial<Cache>): void {
+    const p = load(PENDING_KEY, NOTHING); // another tab may have added something
+    this.savePending({ data: [...p.data, ...(change.data ?? [])], settings: [...p.settings, ...(change.settings ?? [])] });
+  }
+
+  private savePending(p: Cache): void {
+    this.pending.set(p);
+    try {
+      localStorage.setItem(PENDING_KEY, JSON.stringify(p));
+    } catch {
+      this.toast.show('This device has no space left. Keep the app open until it is sent.', 'err');
+    }
+  }
+
+  private saveSession(s: Session): void {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+    this.session.set(s);
+  }
+
+  // ── Keeping in step with the sheet ────────────────────────────────────────
+  async sync(): Promise<void> {
+    if (!this.session()?.fileId) return;
+    if (!this.google.hasToken()) return this.loginEnded.set(true);
+    if (this.syncing) {
+      this.syncAgain = true;
+      return;
+    }
+    this.syncing = true;
+    try {
+      do {
+        this.syncAgain = false;
+        await this.send('data', 'Data!A1:K1');
+        if (this.session()!.admin) await this.send('settings', 'Settings!A1:C1');
+        await this.readSheet();
+      } while (this.syncAgain);
+      this.offline.set(false);
+    } catch (err) {
+      if (err instanceof GoogleError && (err.status === 403 || err.status === 404)) await this.checkFile(this.session()!.fileId!).catch(() => {});
+      if (this.status() === 'ready') this.failed(err);
+    } finally {
+      this.syncing = false;
+    }
+  }
+
+  private async send(kind: keyof Cache, range: string): Promise<void> {
+    const rows = this.pending()[kind];
+    if (!rows.length) return;
+    await this.google.request(
+      `${SHEETS}/${this.session()!.fileId}/values/${encodeURIComponent(range)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS&fields=spreadsheetId`,
+      'POST',
+      { values: rows },
+    );
+    this.sent.update((s) => ({ ...s, [kind]: [...s[kind], ...rows] }));
+    const done = new Set(rows.map((r) => JSON.stringify(r)));
+    const p = load(PENDING_KEY, NOTHING);
+    this.savePending({ ...p, [kind]: p[kind].filter((r) => !done.has(JSON.stringify(r))) });
+  }
+
+  /** Reads only the rows added since last time, or everything the first time after opening. */
+  private async readSheet(): Promise<void> {
+    const known = this.cache().data;
+    const last = this.readAll ? undefined : known.at(-1);
+    // Row 1 is the header, so the last known row is number known.length + 1.
+    const from = last ? known.length + 1 : 2;
+    const params = new URLSearchParams([
+      ['ranges', last ? `Data!A${from}:K` : 'Data!A1:K'],
+      ['ranges', 'Settings!A1:C'],
+      ['valueRenderOption', 'UNFORMATTED_VALUE'],
+      ['fields', 'valueRanges(values)'],
+    ]);
+    const sent = this.sent();
+    const answer = await this.google.request<{ valueRanges: { values?: Cell[][] }[] }>(`${SHEETS}/${this.session()!.fileId}/values:batchGet?${params}`);
+    const [data, settings] = answer.valueRanges.map((v) => v.values ?? []);
+    if (last && JSON.stringify(data[0]) !== JSON.stringify(last)) {
+      this.readAll = true; // someone changed rows by hand
+      return this.readSheet();
+    }
+    this.readAll = false;
+    const cache = { data: [...(last ? known : []), ...data.slice(1)], settings: settings.slice(1) };
+    if (data.length > 1 || !last || JSON.stringify(cache.settings) !== JSON.stringify(this.cache().settings)) {
+      this.cache.set(cache);
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
+      } catch {
+        // No space: the app still works, but needs internet when it opens.
+      }
+    }
+    if (sent !== NOTHING) this.sent.set(NOTHING);
+  }
+
+  /** Leaves the family on this device if the sheet is gone or the admin removed this person. */
+  private async checkFile(id: string): Promise<void> {
+    const file = await this.getFile(id);
+    if (file && !file.trashed) {
+      if (!!file.ownedByMe !== !!this.session()?.admin) this.saveSession({ ...this.session()!, admin: !!file.ownedByMe });
+      return;
+    }
+    const session = this.session()!;
+    this.logOutKeepingLogin();
+    this.saveSession({ email: session.email, name: session.name });
+    this.notice.set(
+      file?.trashed || session.admin
+        ? 'The family sheet was deleted. The admin can bring it back from the bin in Google Drive.'
+        : 'You no longer have access to this family. Ask the admin to invite you again.',
+    );
+    this.status.set('noFamily');
+    throw new GoogleError(404, this.notice());
+  }
+
+  private logOutKeepingLogin(): void {
+    const token = localStorage.getItem('fbt1-gs-token');
+    const invite = this.invite();
+    this.logOut();
+    if (token) this.google.restore(token);
+    if (invite) this.saveInvite(invite);
+  }
+
+  private failed(err: unknown): void {
+    const status = err instanceof GoogleError ? err.status : -1;
+    if (this.status() === 'ready') {
+      if (status === 401) this.loginEnded.set(true);
+      else if (status === 0) this.offline.set(true);
+      // Too many requests, or Google is busy: the next check tries again.
+      else if (status !== 429 && status < 500) this.notice.set(friendlyError(err));
+      return;
+    }
+    if (status === 404) return; // already explained
+    if (status === 401) return this.status.set('signedOut');
+    this.notice.set(friendlyError(err));
+    this.status.set('failed');
+  }
+
+  // ── Invite link: #family=<sheet id> ───────────────────────────────────────
+  private readInviteLink(): void {
+    const id = /^#family=([\w-]{10,})$/.exec(location.hash)?.[1];
+    if (!id) return;
+    history.replaceState(null, '', location.pathname);
+    this.saveInvite(id);
+    this.useAlone(false);
+  }
+
+  private saveInvite(id: string): void {
+    localStorage.setItem(INVITE_KEY, id);
+    this.invite.set(id);
+  }
+
+  clearInvite(): void {
+    localStorage.removeItem(INVITE_KEY);
+    this.invite.set('');
   }
 }
 
-function appAddress(): string {
-  return new URL('.', document.baseURI).href;
-}
-
-/** Turns a Firebase error into something the user can act on. */
 export function friendlyError(err: unknown): string {
-  const code = (err as { code?: string } | null)?.code ?? '';
-  const known: Record<string, string> = {
-    'auth/operation-not-allowed': 'This way to sign in is off. The family admin can turn it on in Firebase: Authentication, then Sign-in method.',
-    'auth/configuration-not-found': 'Sign-in is not set up. The family admin can turn it on in Firebase: Authentication, then Sign-in method.',
-    'auth/email-already-in-use': 'This email already has an account here. Choose "I have an account".',
-    'auth/invalid-credential': 'Wrong email or password.',
-    'auth/user-not-found': 'Wrong email or password.',
-    'auth/wrong-password': 'Wrong email or password.',
-    'auth/unauthorized-domain': `Google sign-in is not allowed for this address yet. In Firebase, open Authentication, Settings, Authorized domains, and add ${location.hostname}`,
-    'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this page and try again.',
-    'auth/popup-closed-by-user': 'The Google window was closed before you finished.',
-    'auth/cancelled-popup-request': 'The Google window was closed before you finished.',
-    'auth/operation-not-supported-in-this-environment': 'Google sign-in does not work here. Use email and password.',
-    'auth/invalid-email': 'This email address is not valid.',
-    'auth/weak-password': 'Use a password with at least 6 characters.',
-    'auth/password-does-not-meet-requirements': 'This password is too weak. Use a longer one.',
-    'auth/too-many-requests': 'Too many tries. Wait a few minutes and try again.',
-    'auth/network-request-failed': 'No internet connection.',
-    'auth/api-key-not-valid.-please-pass-a-valid-api-key.': 'Firebase does not accept these settings. Cancel, then copy them again.',
-    'permission-denied': 'The family database refused this. You may not have access, or its security rules are not up to date.',
-    'not-found': 'This was already deleted by someone else.',
-    unavailable: 'No internet connection.',
-  };
-  return known[code] ?? (code ? `Something went wrong (${code}).` : (err as Error)?.message || 'Something went wrong.');
+  const e = err as GoogleError;
+  if (e.status === 429) return 'Too many requests at once. Please wait a minute.';
+  if (/has not been used in project|is disabled/i.test(e.message)) return 'The app setup is not finished: turn on the Google Drive API and the Google Sheets API in the Google project.';
+  return e.message || 'Something went wrong. Please try again.';
 }
