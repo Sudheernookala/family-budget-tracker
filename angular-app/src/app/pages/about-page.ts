@@ -158,6 +158,8 @@ import { CurrencyService } from '../core/currency.service';
           <li><b>Everyone</b> can add, edit and delete all expenses. <b>Only the owner</b> can change budgets, categories, the currency and who is in the family.</li>
           <li>Changes appear on the other phones by themselves. Without internet, they are sent when you are online again.</li>
           <li>If two people edit the same expense, the last change wins.</li>
+          <li><b>Signing out</b> does not delete anything. Sign in again with your email and password and all your data comes back.</li>
+          <li><b>New phone?</b> Open any invite link from your family, choose <b>I have an account</b> and sign in. This works for the owner too.</li>
         </ul>
       </div>
     </details>

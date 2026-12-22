@@ -18,6 +18,8 @@ interface Connection {
   code?: string;
   /** True once this device has opened the family. From then on, device-only data is never shown in its place. */
   member?: boolean;
+  /** Signed out here. The settings are kept, so signing in again needs only email and password. */
+  signedOut?: boolean;
 }
 
 export interface Member {
@@ -60,7 +62,7 @@ export class FamilyService {
   readonly isOwner = computed(() => !!this.uid() && this.uid() === this.ownerUid());
   readonly invited = computed(() => !!this.connection()?.code);
   /** The family's data is not available yet. The other tabs stay closed so nothing is saved in the wrong place. */
-  readonly blocked = computed(() => !!this.connection()?.member && this.status() !== 'ready');
+  readonly blocked = computed(() => (!!this.connection()?.member || !!this.connection()?.signedOut) && this.status() !== 'ready');
 
   private fb!: Fb;
   private app!: FirebaseApp;
@@ -247,17 +249,20 @@ export class FamilyService {
     return this.fb.sendPasswordResetEmail(this.auth, email);
   }
 
-  /** Signs out and removes the family's data from this device. Data that was on the device before is kept. */
+  /**
+   * Signs out and removes the copy of the family's data from this device. It stays in the database
+   * and is downloaded again at the next sign-in.
+   */
   async signOut(): Promise<void> {
     const sent = await Promise.race([
       this.fb.waitForPendingWrites(this.db).then(() => true),
       new Promise<boolean>((r) => setTimeout(() => r(false), 4000)),
     ]);
     if (!sent) throw new Error('Some changes are not sent yet. Go online, wait a moment and try again.');
-    await this.forget('');
+    await this.forget('', { config: this.connection()!.config, signedOut: true });
   }
 
-  private async forget(notice: string): Promise<void> {
+  private async forget(notice: string, keep: Connection | null = null): Promise<void> {
     this.leaving = true;
     this.stopListening();
     this.stopMe?.();
@@ -268,12 +273,12 @@ export class FamilyService {
     } catch (err) {
       console.warn('Could not clear the saved copy', err); // e.g. the app is open in another tab
     }
-    this.saveConnection(null);
+    this.saveConnection(keep);
     if (notice) sessionStorage.setItem(NOTICE_KEY, notice);
     location.reload();
   }
 
-  /** Stop setting up, before the family was created or joined. */
+  /** Forget the connection: stop setting up, or stop using the family on this device after signing out. */
   cancel(): Promise<void> | void {
     if (this.auth && this.db) return this.forget('');
     this.saveConnection(null);

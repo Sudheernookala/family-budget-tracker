@@ -72,7 +72,11 @@ import { SetupGuide } from '../shared/setup-guide';
             <button class="btn btn-primary" [disabled]="busy()">{{ isNew() ? 'Create account' : 'Sign in' }}</button>
             <button type="button" class="btn btn-outline family-btn" (click)="isNew.set(!isNew())">{{ isNew() ? 'I have an account' : 'I need an account' }}</button>
             @if (!isNew()) { <button type="button" class="btn btn-outline family-btn" (click)="reset()">Forgot password</button> }
-            @if (!family.connection()?.member) { <button type="button" class="btn btn-danger-soft family-btn" (click)="cancel()">Cancel</button> }
+            @if (family.connection()?.signedOut) {
+              <button type="button" class="btn btn-danger-soft family-btn" (click)="disconnect()">Remove family from this device</button>
+            } @else if (!family.connection()?.member) {
+              <button type="button" class="btn btn-danger-soft family-btn" (click)="cancel()">Cancel</button>
+            }
           </form>
         </div>
       }
@@ -146,7 +150,7 @@ export class FamilyPage {
   protected readonly email = signal('');
   protected readonly password = signal('');
   protected readonly name = signal('');
-  protected readonly isNew = signal(!this.family.connection()?.member);
+  protected readonly isNew = signal(!this.family.connection()?.member && !this.family.connection()?.signedOut);
   protected readonly copyData = signal(false);
   protected readonly link = signal('');
   protected readonly busy = signal(false);
@@ -212,12 +216,16 @@ export class FamilyPage {
   }
 
   protected signOut(): Promise<void> | void {
-    if (!confirm('Sign out? The family data is removed from this device but stays in your family database.')) return;
+    if (!confirm('Sign out? Your data stays safe in the family database. Sign in again with your email and password to see it.')) return;
     return this.run(() => this.family.signOut());
   }
 
   protected cancel(): void {
     void this.family.cancel();
+  }
+
+  protected disconnect(): void {
+    if (confirm('Remove the family from this device? To come back you need an invite link or the Firebase settings. The data in the family database is not deleted.')) this.cancel();
   }
 
   protected reload(): void {
