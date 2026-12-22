@@ -1,0 +1,89 @@
+{
+  "configVersion": 1,
+  "timestamp": 1797928264709,
+  "index": "/family-budget-tracker/index.html",
+  "assetGroups": [
+    {
+      "name": "app",
+      "installMode": "prefetch",
+      "updateMode": "prefetch",
+      "cacheQueryOptions": {
+        "ignoreVary": true
+      },
+      "urls": [
+        "/family-budget-tracker/chunk-FK6H3RFT.js",
+        "/family-budget-tracker/chunk-IFGU66OU.js",
+        "/family-budget-tracker/chunk-OBFXYY5G.js",
+        "/family-budget-tracker/chunk-UDKQ4F54.js",
+        "/family-budget-tracker/chunk-VKPJK3JO.js",
+        "/family-budget-tracker/chunk-WD2I4I4M.js",
+        "/family-budget-tracker/index.html",
+        "/family-budget-tracker/main-ZT6EW4QN.js",
+        "/family-budget-tracker/manifest.webmanifest",
+        "/family-budget-tracker/styles-2LD2DVZM.css",
+        "/family-budget-tracker/sw.js"
+      ],
+      "patterns": []
+    },
+    {
+      "name": "assets",
+      "installMode": "lazy",
+      "updateMode": "prefetch",
+      "cacheQueryOptions": {
+        "ignoreVary": true
+      },
+      "urls": [
+        "/family-budget-tracker/icons/icon-128x128.png",
+        "/family-budget-tracker/icons/icon-144x144.png",
+        "/family-budget-tracker/icons/icon-152x152.png",
+        "/family-budget-tracker/icons/icon-192x192.png",
+        "/family-budget-tracker/icons/icon-384x384.png",
+        "/family-budget-tracker/icons/icon-512x512.png",
+        "/family-budget-tracker/icons/icon-72x72.png",
+        "/family-budget-tracker/icons/icon-96x96.png"
+      ],
+      "patterns": []
+    }
+  ],
+  "dataGroups": [],
+  "hashTable": {
+    "/family-budget-tracker/chunk-FK6H3RFT.js": "3c538698719f1cf34410542b8c702bc484e025ee",
+    "/family-budget-tracker/chunk-IFGU66OU.js": "99b79b2d59bdef9eaf68be6e1bfbce786994fc54",
+    "/family-budget-tracker/chunk-OBFXYY5G.js": "d0c89e7ebaf6840cf4971ab85af4c192ea5a8d82",
+    "/family-budget-tracker/chunk-UDKQ4F54.js": "59b2bb7a57962a82b8b0e4e881d00912edf4e6d3",
+    "/family-budget-tracker/chunk-VKPJK3JO.js": "0ffa3733055cfb1a125103ac0a591b7dfcfb1286",
+    "/family-budget-tracker/chunk-WD2I4I4M.js": "d0dd2a904c93530fdfdacaa9ae00256642c15f59",
+    "/family-budget-tracker/icons/icon-128x128.png": "ebb01ff4cecb917268ea8af09aedfddf4f5601dd",
+    "/family-budget-tracker/icons/icon-144x144.png": "1ea359c74f5483c059ea966345f29833f51aa27f",
+    "/family-budget-tracker/icons/icon-152x152.png": "c16e1e966dbca8dd94c20db9cef63bcde30a5e51",
+    "/family-budget-tracker/icons/icon-192x192.png": "62f2668ace41d151fe045d559293e94b8251f26d",
+    "/family-budget-tracker/icons/icon-384x384.png": "4909d2f806253408f0d61b4fcd642b6b22327d8e",
+    "/family-budget-tracker/icons/icon-512x512.png": "8036c14829b56d31516267d5a0958736e05d588f",
+    "/family-budget-tracker/icons/icon-72x72.png": "34789ee363f22704b7981a21e661ebf6951e0b3c",
+    "/family-budget-tracker/icons/icon-96x96.png": "12019be206803d8cc7ade4ddb877692bc6fb990d",
+    "/family-budget-tracker/index.html": "c3634b2a23ab224ebec113bf0fdaa1d0d9d2dc7b",
+    "/family-budget-tracker/main-ZT6EW4QN.js": "c50647de624ad4bbaab76a0dbf0297d4b9e55c8a",
+    "/family-budget-tracker/manifest.webmanifest": "759c155c01e771927ec87d4ec944089fa1707d89",
+    "/family-budget-tracker/styles-2LD2DVZM.css": "76092c0895cdc657c0ced901bf16316180cb0da5",
+    "/family-budget-tracker/sw.js": "766e46b425dbcd7372622f349dcbb14730ebe0bb"
+  },
+  "navigationUrls": [
+    {
+      "positive": true,
+      "regex": "^\\/.*$"
+    },
+    {
+      "positive": false,
+      "regex": "^\\/(?:.+\\/)?[^/]*\\.[^/]*$"
+    },
+    {
+      "positive": false,
+      "regex": "^\\/(?:.+\\/)?[^/]*__[^/]*$"
+    },
+    {
+      "positive": false,
+      "regex": "^\\/(?:.+\\/)?[^/]*__[^/]*\\/.*$"
+    }
+  ],
+  "navigationRequestStrategy": "performance"
+}
