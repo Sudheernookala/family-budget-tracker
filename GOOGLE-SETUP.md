@@ -55,8 +55,14 @@ Google's file window needs it when an invited person selects the family sheet.
 1. Open https://console.cloud.google.com/auth/audience
 2. Under **Test users**, click **Add users** and add the Google emails of your family. This works for up to 100 people.
 
-To open it to everyone, click **Publish app** on the same page. Google may keep that button disabled until the app has
-a home page and a privacy policy page on the **Branding** page.
+To open it to everyone:
+1. Open https://console.cloud.google.com/auth/branding and enter:
+   - Application home page: `https://sudheernookala.github.io/family-budget-tracker/home.html`
+   - Application privacy policy link: `https://sudheernookala.github.io/family-budget-tracker/privacy.html`
+   - Authorized domain: `sudheernookala.github.io`
+   - Leave the logo and the terms of service empty. A logo makes Google review the app first.
+2. Click **Save**.
+3. On https://console.cloud.google.com/auth/audience click **Publish app**.
 
 ## Step 8: Give the two values to GitHub, outside the code
 1. Open https://github.com/Sudheernookala/family-budget-tracker/settings/secrets/actions

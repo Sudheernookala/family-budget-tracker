@@ -187,6 +187,7 @@ import { CurrencyService } from '../core/currency.service';
       <div class="about-text">
         <ul>
           <li><b>If you use a family:</b> the shared data is kept in a Google sheet in the admin's Drive. Everyone in the family can open it. A copy stays on this device until you log out.</li>
+          <li>The developer of the app can't see your data. Read the <a href="privacy.html">privacy policy</a>.</li>
           <li><b>If you don't:</b> everything is saved <b>only on this device, in this browser</b>. Nothing is sent to a server. The next two points apply to you.</li>
           <li>Data is <b>not shared</b> between your phone and your computer, or between two browsers on the same phone.</li>
           <li><b>Clearing your browser data, or uninstalling the browser, deletes all your budgets and expenses.</b> Export a PDF regularly if your history matters to you.</li>

@@ -1,0 +1,18 @@
+/* The home page and the privacy policy. They work without the app and without JavaScript. */
+* { box-sizing: border-box; margin: 0; }
+body { font: 16px/1.6 'Segoe UI', system-ui, -apple-system, sans-serif; background: #f0f4f9; color: #1a2340; overflow-wrap: anywhere; }
+header { background: linear-gradient(135deg, #1b3a6b, #2563b0); color: #fff; padding: 36px 20px; }
+header > *, main, footer { max-width: 720px; margin: 0 auto; }
+header p { font-size: 1.05rem; margin-top: 6px; }
+h1 { font-size: 1.9rem; line-height: 1.25; }
+main { padding: 8px 20px 24px; }
+h2 { font-size: 1.2rem; color: #1b3a6b; margin: 28px 0 8px; }
+p + p, ul + p, table + p { margin-top: 10px; }
+ul, ol { padding-left: 22px; }
+li { margin: 5px 0; }
+a { color: #1d4f9c; }
+.button { display: inline-block; margin-top: 18px; padding: 12px 24px; border-radius: 10px; background: #fff; color: #1b3a6b; font-weight: 700; text-decoration: none; }
+.wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: #fff; font-size: 0.94rem; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border: 1px solid #d5deea; }
+footer { padding: 20px; border-top: 1px solid #d5deea; font-size: 0.9rem; }

@@ -21,7 +21,7 @@ import { ToastService } from '../core/toast.service';
             </p>
             <button class="btn btn-primary" (click)="family.login()" [disabled]="!family.configured">Continue with Google</button>
             @if (!family.configured) { <p class="family-text family-btn">Google login is not set up in this app yet. See GOOGLE-SETUP.md.</p> }
-            <p class="login-small">Your expenses are kept in a Google sheet in your family's own Google Drive. The app can only open that sheet, not your other files.</p>
+            <p class="login-small">Your expenses are kept in a Google sheet in your family's own Google Drive. The app can only open that sheet, not your other files. <a href="privacy.html">Privacy policy</a> · <a href="home.html">About the app</a></p>
           </div>
         </div>
         <div class="login-links login-more">
